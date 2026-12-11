@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -83,6 +84,8 @@ public class KillAura extends Module {
 
         if (autoSwap.isEnabled()) autoSwap.swapToBest(mc);
         mc.gameMode.attack(me, target);
+        me.swing(InteractionHand.MAIN_HAND,
+            me.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), true);
         hitThisJump = true;
     }
 
@@ -109,31 +112,4 @@ public class KillAura extends Module {
 
     /** Поворачивает голову и тело модели игрока, не трогая камеру. */
     private void applyVisual(LocalPlayer p, float yaw) {
-        if (!visualInit) {
-            renderYaw = p.yHeadRot;
-            visualInit = true;
-        }
-        float next = renderYaw + Mth.wrapDegrees(yaw - renderYaw);
-        p.yHeadRotO = renderYaw;
-        p.yBodyRotO = renderYaw;
-        p.yHeadRot = next;
-        p.yBodyRot = next;
-        renderYaw = next;
-    }
-
-    private void stopRotating(Minecraft mc) {
-        if (!rotating) return;
-        rotating = false;
-        visualInit = false;
-        if (mc.player != null) {
-            sendRotation(mc, mc.player.getYRot(), mc.player.getXRot());
-            mc.player.yHeadRot = mc.player.getYRot();
-        }
-    }
-
-    private static void sendRotation(Minecraft mc, float yaw, float pitch) {
-        if (mc.getConnection() == null || mc.player == null) return;
-        mc.getConnection().send(new ServerboundMovePlayerPacket.Rot(
-            yaw, pitch, mc.player.onGround(), mc.player.horizontalCollision));
-    }
-}
+        if (!visualInit)
