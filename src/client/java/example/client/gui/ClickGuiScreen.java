@@ -3,22 +3,22 @@ package example.client.gui;
 import com.mojang.blaze3d.platform.InputConstants;
 import example.client.module.Module;
 import example.client.module.ModuleManager;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /**
- * ЛКМ по модулю — включить/выключить.
- * СКМ (колёсико) по модулю — окно назначения бинда.
+ * ЛКМ по модулю - включить/выключить.
+ * СКМ (колёсико) по модулю - окно назначения бинда.
  */
 public class ClickGuiScreen extends Screen {
+    private static final int LEFT = 0, MIDDLE = 2;
+    private static final int KEY_ESC = 256, KEY_BACKSPACE = 259, KEY_DELETE = 261;
     private static final int W = 170, ROW = 16, X = 20, Y = 30;
 
-    private Module binding; // модуль, для которого открыто окно бинда
+    private Module binding;
 
     public ClickGuiScreen() { super(Component.literal("MyClient")); }
 
@@ -35,7 +35,7 @@ public class ClickGuiScreen extends Screen {
         super.extractRenderState(g, mx, my, delta);
 
         g.fill(X - 4, Y - 18, X + W + 4, Y + ModuleManager.ALL.size() * ROW + 4, 0xAA000000);
-        g.text(this.font, "MyClient  (ЛКМ - вкл/выкл, СКМ - бинд)", X, Y - 12, 0xFFFFFFFF, true);
+        g.text(this.font, "MyClient (LKM - on/off, SKM - bind)", X, Y - 12, 0xFFFFFFFF, true);
 
         int y = Y;
         for (Module m : ModuleManager.ALL) {
@@ -53,25 +53,25 @@ public class ClickGuiScreen extends Screen {
             int cx = this.width / 2, cy = this.height / 2;
             g.fill(cx - 110, cy - 34, cx + 110, cy + 34, 0xFF111111);
             g.outline(cx - 110, cy - 34, 220, 68, 0xFFFFFFFF);
-            g.centeredText(this.font, "Бинд: " + binding.name, cx, cy - 26, 0xFFFFFFFF);
-            g.centeredText(this.font, "Нажмите клавишу", cx, cy - 12, 0xFFFFFFAA);
-            g.centeredText(this.font, "Текущий: " + keyName(binding.key), cx, cy + 2, 0xFFFFFFFF);
-            g.centeredText(this.font, "Backspace - сбросить, Esc - отмена", cx, cy + 18, 0xFFAAAAAA);
+            g.centeredText(this.font, "Bind: " + binding.name, cx, cy - 26, 0xFFFFFFFF);
+            g.centeredText(this.font, "Press a key", cx, cy - 12, 0xFFFFFFAA);
+            g.centeredText(this.font, "Current: " + keyName(binding.key), cx, cy + 2, 0xFFFFFFFF);
+            g.centeredText(this.font, "Backspace - clear, Esc - cancel", cx, cy + 18, 0xFFAAAAAA);
         }
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (binding != null) {
-            if (event.button() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) binding = null; // СКМ закрывает окно
+            if (event.button() == MIDDLE) binding = null;
             return true;
         }
         double mx = event.x(), my = event.y();
         int y = Y;
         for (Module m : ModuleManager.ALL) {
             if (mx >= X && mx <= X + W && my >= y && my < y + ROW) {
-                if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) m.toggle();
-                else if (event.button() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) binding = m;
+                if (event.button() == LEFT) m.toggle();
+                else if (event.button() == MIDDLE) binding = m;
                 return true;
             }
             y += ROW;
@@ -83,10 +83,10 @@ public class ClickGuiScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (binding != null) {
             int key = event.key();
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == KEY_ESC) {
                 binding = null;
             } else {
-                binding.key = (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) ? -1 : key;
+                binding.key = (key == KEY_BACKSPACE || key == KEY_DELETE) ? -1 : key;
                 ModuleManager.save();
                 binding = null;
             }
