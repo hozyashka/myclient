@@ -1,14 +1,27 @@
 package example.client.module;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-/** Атакует ближайшего игрока в радиусе, когда кулдаун оружия восстановился. */
+/**
+ * Бьёт ближайшего игрока только критами. Поворот отправляется на сервер
+ * отдельным пакетом, камера игрока не двигается. Наведение плавное.
+ */
 public class KillAura extends Module {
     public double range = 3.5;
+    /** Максимальный поворот за тик, градусы. */
+    public float maxYawStep = 25f;
+    public float maxPitchStep = 15f;
+    /** Допустимая ошибка наведения перед ударом, градусы. */
+    public float aimTolerance = 8f;
+
     private final AutoSwap autoSwap;
+    private boolean rotating;
+    private float sentYaw, sentPitch;
 
     public KillAura(AutoSwap autoSwap) {
         super("KillAura");
@@ -16,10 +29,63 @@ public class KillAura extends Module {
     }
 
     @Override
+    protected void onDisable() {
+        stopRotating(Minecraft.getInstance());
+    }
+
+    @Override
     public void onTick(Minecraft mc) {
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
-        if (mc.player.getAttackStrengthScale(0f) < 0.95f) return;
+        LocalPlayer me = mc.player;
 
+        Player target = findTarget(mc);
+        if (target == null) {
+            stopRotating(mc);
+            return;
+        }
+
+        if (!rotating) {
+            sentYaw = me.getYRot();
+            sentPitch = me.getXRot();
+            rotating = true;
+        }
+
+        // Желаемый угол на цель
+        Vec3 diff = target.getEyePosition().subtract(me.getEyePosition());
+        double flat = Math.sqrt(diff.x * diff.x + diff.z * diff.z);
+        float wantYaw = (float) (Math.toDegrees(Math.atan2(diff.z, diff.x)) - 90.0);
+        float wantPitch = (float) -Math.toDegrees(Math.atan2(diff.y, flat));
+
+        // Плавное приближение: часть расстояния за тик, но не больше лимита
+        float dYaw = Mth.wrapDegrees(wantYaw - sentYaw);
+        float dPitch = wantPitch - sentPitch;
+        sentYaw += Mth.clamp(dYaw * 0.6f, -maxYawStep, maxYawStep);
+        sentPitch = Mth.clamp(
+            sentPitch + Mth.clamp(dPitch * 0.6f, -maxPitchStep, maxPitchStep), -90f, 90f);
+
+        sendRotation(mc, sentYaw, sentPitch);
+
+        boolean aimed = Math.abs(Mth.wrapDegrees(wantYaw - sentYaw)) < aimTolerance
+                && Math.abs(wantPitch - sentPitch) < aimTolerance;
+        if (!aimed) return;
+        if (me.getAttackStrengthScale(0f) < 0.95f) return;
+        if (!canCrit(me)) return;
+
+        if (autoSwap.isEnabled()) autoSwap.swapToBest(mc);
+        mc.gameMode.attack(me, target);
+    }
+
+    /** Условия критического удара в ванильной игре. */
+    private static boolean canCrit(LocalPlayer p) {
+        return p.fallDistance > 0.0
+                && !p.onGround()
+                && !p.onClimbable()
+                && !p.isInWater()
+                && !p.isPassenger()
+                && !p.isSprinting();
+    }
+
+    private Player findTarget(Minecraft mc) {
         Player target = null;
         double best = range * range;
         for (Player p : mc.level.players()) {
@@ -27,16 +93,18 @@ public class KillAura extends Module {
             double d = mc.player.distanceToSqr(p);
             if (d < best) { best = d; target = p; }
         }
-        if (target == null) return;
+        return target;
+    }
 
-        if (autoSwap.isEnabled()) autoSwap.swapToBest(mc);
+    private void stopRotating(Minecraft mc) {
+        if (!rotating) return;
+        rotating = false;
+        if (mc.player != null) sendRotation(mc, mc.player.getYRot(), mc.player.getXRot());
+    }
 
-        Vec3 diff = target.getEyePosition().subtract(mc.player.getEyePosition());
-        double flat = Math.sqrt(diff.x * diff.x + diff.z * diff.z);
-        mc.player.setYRot((float) (Math.toDegrees(Math.atan2(diff.z, diff.x)) - 90.0));
-        mc.player.setXRot((float) -Math.toDegrees(Math.atan2(diff.y, flat)));
-
-        mc.gameMode.attack(mc.player, target);
-        
+    private static void sendRotation(Minecraft mc, float yaw, float pitch) {
+        if (mc.getConnection() == null || mc.player == null) return;
+        mc.getConnection().send(new ServerboundMovePlayerPacket.Rot(
+            yaw, pitch, mc.player.onGround(), mc.player.horizontalCollision));
     }
 }
