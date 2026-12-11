@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "example.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["EntityMixin", "EntityRendererMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
