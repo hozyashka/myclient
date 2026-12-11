@@ -25,9 +25,28 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 
-    private static String keyName(int key) {
+        private static String keyName(int key) {
         if (key < 0) return "NONE";
-        return InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
+        if (key >= 48 && key <= 57) return String.valueOf((char) key);
+        if (key >= 65 && key <= 90) return String.valueOf((char) key);
+        if (key >= 290 && key <= 301) return "F" + (key - 289);
+        return switch (key) {
+            case 32 -> "SPACE";
+            case 257 -> "ENTER";
+            case 258 -> "TAB";
+            case 262 -> "RIGHT";
+            case 263 -> "LEFT";
+            case 264 -> "DOWN";
+            case 265 -> "UP";
+            case 340 -> "L-SHIFT";
+            case 341 -> "L-CTRL";
+            case 342 -> "L-ALT";
+            case 344 -> "R-SHIFT";
+            case 345 -> "R-CTRL";
+            case 346 -> "R-ALT";
+            default -> "KEY " + key;
+        };
+    }
     }
 
     @Override
