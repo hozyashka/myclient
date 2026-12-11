@@ -9,7 +9,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Бьёт ближайшего игрока только критами. Поворот отправляется на сервер
- * отдельным пакетом, камера игрока не двигается. Наведение плавное.
+ * отдельным пакетом, а голова и тело модели игрока визуально поворачиваются
+ * к цели. Камера не двигается. Наведение плавное.
  */
 public class KillAura extends Module {
     public double range = 3.5;
@@ -22,6 +23,10 @@ public class KillAura extends Module {
     private final AutoSwap autoSwap;
     private boolean rotating;
     private float sentYaw, sentPitch;
+
+    // Визуальный поворот модели игрока
+    private boolean visualInit;
+    private float renderYaw;
 
     public KillAura(AutoSwap autoSwap) {
         super("KillAura");
@@ -64,6 +69,7 @@ public class KillAura extends Module {
             sentPitch + Mth.clamp(dPitch * 0.6f, -maxPitchStep, maxPitchStep), -90f, 90f);
 
         sendRotation(mc, sentYaw, sentPitch);
+        applyVisual(me, sentYaw);
 
         boolean aimed = Math.abs(Mth.wrapDegrees(wantYaw - sentYaw)) < aimTolerance
                 && Math.abs(wantPitch - sentPitch) < aimTolerance;
@@ -96,10 +102,28 @@ public class KillAura extends Module {
         return target;
     }
 
+    /** Поворачивает голову и тело модели игрока, не трогая камеру. */
+    private void applyVisual(LocalPlayer p, float yaw) {
+        if (!visualInit) {
+            renderYaw = p.yHeadRot;
+            visualInit = true;
+        }
+        float next = renderYaw + Mth.wrapDegrees(yaw - renderYaw);
+        p.yHeadRotO = renderYaw;
+        p.yBodyRotO = renderYaw;
+        p.yHeadRot = next;
+        p.yBodyRot = next;
+        renderYaw = next;
+    }
+
     private void stopRotating(Minecraft mc) {
         if (!rotating) return;
         rotating = false;
-        if (mc.player != null) sendRotation(mc, mc.player.getYRot(), mc.player.getXRot());
+        visualInit = false;
+        if (mc.player != null) {
+            sendRotation(mc, mc.player.getYRot(), mc.player.getXRot());
+            mc.player.yHeadRot = mc.player.getYRot();
+        }
     }
 
     private static void sendRotation(Minecraft mc, float yaw, float pitch) {
