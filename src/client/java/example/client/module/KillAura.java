@@ -10,11 +10,22 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Бьёт ближайшего игрока только критами, ровно один удар за прыжок.
- * Поворот отправляется на сервер отдельным пакетом, а голова и тело модели
- * игрока визуально поворачиваются к цели. Камера не двигается.
+ * Режимы: NORMAL (вокруг игрока) и FOV (только в выбранном секторе
+ * перед камерой). Поворот отправляется на сервер отдельным пакетом,
+ * голова и тело модели визуально поворачиваются к цели, камера не двигается.
  */
 public class KillAura extends Module {
+    public enum Mode { NORMAL, FOV }
+
+    // --- Настройки (меняются в меню по ПКМ) ---
+    public Mode mode = Mode.NORMAL;
+    /** Дальность битья, блоки: 1..7. */
     public double range = 3.5;
+    /** Угол сектора в режиме FOV, градусы: 10..360. */
+    public float fov = 90f;
+    /** Показывать ли сектор FOV на экране. */
+    public boolean showFov = true;
+
     /** Максимальный поворот за тик, градусы. */
     public float maxYawStep = 25f;
     public float maxPitchStep = 15f;
@@ -100,14 +111,26 @@ public class KillAura extends Module {
     }
 
     private Player findTarget(Minecraft mc) {
+        LocalPlayer me = mc.player;
         Player target = null;
         double best = range * range;
         for (Player p : mc.level.players()) {
-            if (p == mc.player || !p.isAlive()) continue;
-            double d = mc.player.distanceToSqr(p);
-            if (d < best) { best = d; target = p; }
+            if (p == me || !p.isAlive()) continue;
+            double d = me.distanceToSqr(p);
+            if (d >= best) continue;
+            if (mode == Mode.FOV && !inFov(me, p)) continue;
+            best = d;
+            target = p;
         }
         return target;
+    }
+
+    /** Цель в секторе перед камерой (по горизонтали)? */
+    private boolean inFov(LocalPlayer me, Player p) {
+        double dx = p.getX() - me.getX();
+        double dz = p.getZ() - me.getZ();
+        float yawTo = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        return Math.abs(Mth.wrapDegrees(yawTo - me.getYRot())) <= fov / 2f;
     }
 
     /** Поворачивает голову и тело модели игрока, не трогая камеру. */
