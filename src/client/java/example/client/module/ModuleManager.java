@@ -2,15 +2,13 @@ package example.client.module;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.reflect.TypeToken;
+import com.google.gson.JsonObject;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 public class ModuleManager {
     public static final Esp ESP = new Esp();
@@ -29,18 +27,48 @@ public class ModuleManager {
     public static void load() {
         try {
             if (!Files.exists(file())) return;
-            Map<String, Integer> map = GSON.fromJson(Files.readString(file()),
-                new TypeToken<Map<String, Integer>>() {}.getType());
-            if (map == null) return;
-            for (Module m : ALL) m.key = map.getOrDefault(m.name, -1);
+            JsonObject root = GSON.fromJson(Files.readString(file()), JsonObject.class);
+            if (root == null) return;
+
+            // Новый формат: "binds": {...}. Старый: бинды лежат прямо в корне.
+            JsonObject binds = root.has("binds") && root.get("binds").isJsonObject()
+                ? root.getAsJsonObject("binds") : root;
+            for (Module m : ALL) {
+                if (binds.has(m.name) && binds.get(m.name).isJsonPrimitive()) {
+                    m.key = binds.get(m.name).getAsInt();
+                }
+            }
+
+            if (root.has("killaura") && root.get("killaura").isJsonObject()) {
+                JsonObject k = root.getAsJsonObject("killaura");
+                KillAura ka = KILL_AURA;
+                if (k.has("mode")) {
+                    try { ka.mode = KillAura.Mode.valueOf(k.get("mode").getAsString()); }
+                    catch (IllegalArgumentException ignored) {}
+                }
+                if (k.has("range")) ka.range = Math.max(1.0, Math.min(7.0, k.get("range").getAsDouble()));
+                if (k.has("fov")) ka.fov = Math.max(10f, Math.min(360f, k.get("fov").getAsFloat()));
+                if (k.has("showFov")) ka.showFov = k.get("showFov").getAsBoolean();
+            }
         } catch (Exception ignored) {}
     }
 
     public static void save() {
         try {
-            Map<String, Integer> map = new LinkedHashMap<>();
-            for (Module m : ALL) map.put(m.name, m.key);
-            Files.writeString(file(), GSON.toJson(map));
+            JsonObject root = new JsonObject();
+            JsonObject binds = new JsonObject();
+            for (Module m : ALL) binds.addProperty(m.name, m.key);
+            root.add("binds", binds);
+
+            KillAura ka = KILL_AURA;
+            JsonObject k = new JsonObject();
+            k.addProperty("mode", ka.mode.name());
+            k.addProperty("range", ka.range);
+            k.addProperty("fov", ka.fov);
+            k.addProperty("showFov", ka.showFov);
+            root.add("killaura", k);
+
+            Files.writeString(file(), GSON.toJson(root));
         } catch (IOException ignored) {}
     }
 }
