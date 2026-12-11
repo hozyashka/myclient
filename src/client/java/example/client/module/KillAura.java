@@ -8,9 +8,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Бьёт ближайшего игрока только критами. Поворот отправляется на сервер
- * отдельным пакетом, а голова и тело модели игрока визуально поворачиваются
- * к цели. Камера не двигается. Наведение плавное.
+ * Бьёт ближайшего игрока только критами, ровно один удар за прыжок.
+ * Поворот отправляется на сервер отдельным пакетом, а голова и тело модели
+ * игрока визуально поворачиваются к цели. Камера не двигается.
  */
 public class KillAura extends Module {
     public double range = 3.5;
@@ -22,6 +22,7 @@ public class KillAura extends Module {
 
     private final AutoSwap autoSwap;
     private boolean rotating;
+    private boolean hitThisJump;
     private float sentYaw, sentPitch;
 
     // Визуальный поворот модели игрока
@@ -42,6 +43,9 @@ public class KillAura extends Module {
     public void onTick(Minecraft mc) {
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
         LocalPlayer me = mc.player;
+
+        // Приземлились: в следующем прыжке снова можно ударить один раз
+        if (me.onGround()) hitThisJump = false;
 
         Player target = findTarget(mc);
         if (target == null) {
@@ -75,10 +79,11 @@ public class KillAura extends Module {
                 && Math.abs(wantPitch - sentPitch) < aimTolerance;
         if (!aimed) return;
         if (me.getAttackStrengthScale(0f) < 0.95f) return;
-        if (!canCrit(me)) return;
+        if (hitThisJump || !canCrit(me)) return;
 
         if (autoSwap.isEnabled()) autoSwap.swapToBest(mc);
         mc.gameMode.attack(me, target);
+        hitThisJump = true;
     }
 
     /** Условия критического удара в ванильной игре. */
