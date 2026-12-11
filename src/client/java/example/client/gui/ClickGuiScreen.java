@@ -1,5 +1,6 @@
 package example.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import example.client.module.Module;
 import example.client.module.ModuleManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -13,8 +14,6 @@ import net.minecraft.network.chat.Component;
  * СКМ (колёсико) по модулю - окно назначения бинда.
  */
 public class ClickGuiScreen extends Screen {
-    private static final int LEFT = 0, MIDDLE = 2;
-    private static final int KEY_ESC = 256, KEY_BACKSPACE = 259, KEY_DELETE = 261;
     private static final int W = 170, ROW = 16, X = 20, Y = 30;
 
     private Module binding;
@@ -26,25 +25,7 @@ public class ClickGuiScreen extends Screen {
 
     private static String keyName(int key) {
         if (key < 0) return "NONE";
-        if (key >= 48 && key <= 57) return String.valueOf((char) key);
-        if (key >= 65 && key <= 90) return String.valueOf((char) key);
-        if (key >= 290 && key <= 301) return "F" + (key - 289);
-        return switch (key) {
-            case 32 -> "SPACE";
-            case 257 -> "ENTER";
-            case 258 -> "TAB";
-            case 262 -> "RIGHT";
-            case 263 -> "LEFT";
-            case 264 -> "DOWN";
-            case 265 -> "UP";
-            case 340 -> "L-SHIFT";
-            case 341 -> "L-CTRL";
-            case 342 -> "L-ALT";
-            case 344 -> "R-SHIFT";
-            case 345 -> "R-CTRL";
-            case 346 -> "R-ALT";
-            default -> "KEY " + key;
-        };
+        return "KEY " + key;
     }
 
     @Override
@@ -52,7 +33,7 @@ public class ClickGuiScreen extends Screen {
         super.extractRenderState(g, mx, my, delta);
 
         g.fill(X - 4, Y - 18, X + W + 4, Y + ModuleManager.ALL.size() * ROW + 4, 0xAA000000);
-        g.text(this.font, "MyClient (LKM - on/off, SKM - bind)", X, Y - 12, 0xFFFFFFFF, true);
+        g.text(this.font, "MyClient (LMB - on/off, MMB - bind)", X, Y - 12, 0xFFFFFFFF, true);
 
         int y = Y;
         for (Module m : ModuleManager.ALL) {
@@ -80,15 +61,15 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (binding != null) {
-            if (event.button() == MIDDLE) binding = null;
+            if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE) binding = null;
             return true;
         }
         double mx = event.x(), my = event.y();
         int y = Y;
         for (Module m : ModuleManager.ALL) {
             if (mx >= X && mx <= X + W && my >= y && my < y + ROW) {
-                if (event.button() == LEFT) m.toggle();
-                else if (event.button() == MIDDLE) binding = m;
+                if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) m.toggle();
+                else if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE) binding = m;
                 return true;
             }
             y += ROW;
@@ -100,10 +81,11 @@ public class ClickGuiScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (binding != null) {
             int key = event.key();
-            if (key == KEY_ESC) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 binding = null;
             } else {
-                binding.key = (key == KEY_BACKSPACE || key == KEY_DELETE) ? -1 : key;
+                boolean clear = key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE;
+                binding.key = clear ? -1 : key;
                 ModuleManager.save();
                 binding = null;
             }
