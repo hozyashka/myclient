@@ -1,6 +1,5 @@
 package example.client.gui;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import example.client.module.Module;
 import example.client.module.ModuleManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -25,7 +24,7 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 
-        private static String keyName(int key) {
+    private static String keyName(int key) {
         if (key < 0) return "NONE";
         if (key >= 48 && key <= 57) return String.valueOf((char) key);
         if (key >= 65 && key <= 90) return String.valueOf((char) key);
@@ -46,7 +45,6 @@ public class ClickGuiScreen extends Screen {
             case 346 -> "R-ALT";
             default -> "KEY " + key;
         };
-    }
     }
 
     @Override
