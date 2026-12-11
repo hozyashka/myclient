@@ -37,6 +37,6 @@ public class KillAura extends Module {
         mc.player.setXRot((float) -Math.toDegrees(Math.atan2(diff.y, flat)));
 
         mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        
     }
 }
