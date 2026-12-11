@@ -21,7 +21,7 @@ public class Client implements ClientModInitializer {
 
     private boolean pressedNow(Minecraft mc, Object id, int key) {
         if (key < 0) return false;
-        boolean down = InputConstants.isKeyDown(mc.getWindow(), key);
+        boolean down = InputConstants.isKeyDown(key);
         boolean was = wasDown.getOrDefault(id, false);
         wasDown.put(id, down);
         return down && !was;
