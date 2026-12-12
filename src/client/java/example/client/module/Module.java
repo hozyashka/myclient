@@ -10,6 +10,8 @@ public abstract class Module {
     public final String name;
     /** Код клавиши, -1 = не назначена. Назначается пользователем в GUI. */
     public int key = -1;
+    /** Раздел меню (назначается в ModuleManager). */
+    public Category category = Category.CLIENT;
     /** Настройки модуля (открываются по ПКМ в меню). */
     public final List<Setting> settings = new ArrayList<>();
     private boolean enabled;

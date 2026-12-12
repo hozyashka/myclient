@@ -2,6 +2,7 @@ package example.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import example.client.module.BoolSetting;
+import example.client.module.Category;
 import example.client.module.Hud;
 import example.client.module.KillAura;
 import example.client.module.Module;
@@ -18,12 +19,13 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * ЛКМ по модулю - включить/выключить.
- * СКМ (колёсико) - окно назначения бинда.
- * ПКМ - окно настроек (если они есть).
+ * Пять разделов-dropdown (Combat, Movement, Visual, Player, Client).
+ * Клик по заголовку раздела раскрывает или сворачивает его.
+ * В разделе: ЛКМ по функции - вкл/выкл, СКМ - бинд, ПКМ - настройки.
  */
 public class ClickGuiScreen extends Screen {
-    private static final int COL_W = 156, COL_GAP = 8, ROW = 22, ITEM_H = 20;
+    private static final Category[] CATS = Category.values();
+    private static final int GAP = 8, HEAD_H = 26, ROW_H = 22, ITEM_H = 20;
 
     // Окно настроек KillAura
     private static final int PW = 224, PH = 142, PAD = 14;
@@ -51,12 +53,14 @@ public class ClickGuiScreen extends Screen {
 
     // ---------------- Раскладка ----------------
 
-    private int rows() { return (ModuleManager.ALL.size() + 1) / 2; }
-    private int gridW() { return 2 * COL_W + COL_GAP; }
-    private int gridLeft() { return (this.width - gridW()) / 2; }
-    private int gridTop() { return (this.height - rows() * ROW) / 2; }
-    private int modX(int i) { return gridLeft() + (i / rows()) * (COL_W + COL_GAP); }
-    private int modY(int i) { return gridTop() + (i % rows()) * ROW; }
+    private int colW() {
+        int w = (this.width - 24 - (CATS.length - 1) * GAP) / CATS.length;
+        return Math.max(88, Math.min(134, w));
+    }
+    private int left() { return (this.width - (CATS.length * colW() + (CATS.length - 1) * GAP)) / 2; }
+    private int top() { return 36; }
+    private int catX(int c) { return left() + c * (colW() + GAP); }
+    private int rowY(int j) { return top() + HEAD_H + 4 + j * ROW_H; }
 
     private int pLeft() { return (this.width - PW) / 2; }
     private int pTop() { return (this.height - PH) / 2; }
@@ -108,28 +112,53 @@ public class ClickGuiScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
         super.extractRenderState(g, mx, my, delta);
 
-        int gl = gridLeft(), gt = gridTop();
-        Ui.panel(g, gl - 10, gt - 34, gridW() + 20, rows() * ROW + 46, 10, Ui.BG, Ui.BORDER);
-        Ui.text(g, "MyClient", gl, gt - 24, Ui.ACCENT);
-        Ui.right(g, "LMB toggle   MMB bind   RMB settings", gl + gridW(), gt - 24, Ui.DIM);
+        int cw = colW();
+        int totalW = CATS.length * cw + (CATS.length - 1) * GAP;
+        Ui.text(g, "MyClient", left(), 14, Ui.ACCENT);
+        Ui.right(g, "Click a section to open   LMB toggle   MMB bind   RMB settings",
+            left() + totalW, 14, Ui.DIM);
 
         boolean covered = binding != null || settings != 0;
-        List<Module> all = ModuleManager.ALL;
-        for (int i = 0; i < all.size(); i++) {
-            Module m = all.get(i);
-            int x = modX(i), y = modY(i);
-            boolean hover = !covered && mx >= x && mx < x + COL_W && my >= y && my < y + ITEM_H;
-            int bg = m.isEnabled() ? (hover ? Ui.ACCENT_HOVER : Ui.ACCENT) : (hover ? Ui.ROW_HOVER : Ui.ROW);
-            Ui.rrect(g, x, y, COL_W, ITEM_H, 6, bg);
-            Ui.text(g, m.name, x + 8, y + 5, Ui.TEXT);
-            if (hasSettings(m)) {
-                Ui.text(g, "...", x + 12 + Ui.width(m.name), y + 4, m.isEnabled() ? 0xAAFFFFFF : Ui.DIM);
-            }
-            if (m.key >= 0) {
-                String k = KeyNames.of(m.key);
-                int kw = Ui.width(k) + 10;
-                Ui.rrect(g, x + COL_W - kw - 4, y + 3, kw, ITEM_H - 6, 5, 0x66000000);
-                Ui.centered(g, k, x + COL_W - 4 - kw / 2, y + 5, Ui.TEXT);
+        for (int c = 0; c < CATS.length; c++) {
+            List<Module> mods = ModuleManager.inCategory(CATS[c]);
+            boolean open = ModuleManager.CAT_OPEN[c];
+            int x = catX(c), y = top();
+            int bodyH = open ? mods.size() * ROW_H + 6 : 0;
+
+            Ui.panel(g, x, y, cw, HEAD_H + bodyH, 9, Ui.BG, Ui.BORDER);
+
+            boolean headHover = !covered && in(mx, my, x, y, cw, HEAD_H);
+            if (headHover) Ui.rrect(g, x + 3, y + 3, cw - 6, HEAD_H - 6, 6, Ui.ROW);
+            Ui.text(g, CATS[c].label, x + 12, y + 8, Ui.TEXT);
+
+            int on = 0;
+            for (Module m : mods) if (m.isEnabled()) on++;
+            Ui.right(g, on + "/" + mods.size(), x + cw - 26, y + 8, on > 0 ? Ui.ACCENT : Ui.DIM);
+            Ui.arrow(g, x + cw - 14, y + HEAD_H / 2, open, Ui.ACCENT);
+
+            if (!open) continue;
+            for (int j = 0; j < mods.size(); j++) {
+                Module m = mods.get(j);
+                int rx = x + 4, ry = rowY(j), rw = cw - 8;
+                boolean hover = !covered && in(mx, my, rx, ry, rw, ITEM_H);
+                int bg = m.isEnabled()
+                    ? (hover ? Ui.ACCENT_HOVER : Ui.ACCENT)
+                    : (hover ? Ui.ROW_HOVER : Ui.ROW);
+                Ui.rrect(g, rx, ry, rw, ITEM_H, 6, bg);
+                Ui.text(g, m.name, rx + 8, ry + 5, Ui.TEXT);
+
+                int nameW = Ui.width(m.name);
+                if (hasSettings(m) && nameW + 34 <= rw) {
+                    Ui.text(g, "...", rx + 12 + nameW, ry + 4, m.isEnabled() ? 0xAAFFFFFF : Ui.DIM);
+                }
+                if (m.key >= 0) {
+                    String k = KeyNames.of(m.key);
+                    int kw = Ui.width(k) + 10;
+                    if (nameW + kw + 30 <= rw) {
+                        Ui.rrect(g, rx + rw - kw - 4, ry + 3, kw, ITEM_H - 6, 5, 0x66000000);
+                        Ui.centered(g, k, rx + rw - 4 - kw / 2, ry + 5, Ui.TEXT);
+                    }
+                }
             }
         }
 
@@ -309,25 +338,36 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
-        List<Module> all = ModuleManager.ALL;
-        for (int i = 0; i < all.size(); i++) {
-            Module m = all.get(i);
-            if (in(mx, my, modX(i), modY(i), COL_W, ITEM_H)) {
-                if (btn == InputConstants.MOUSE_BUTTON_LEFT) {
-                    m.toggle();
-                } else if (btn == InputConstants.MOUSE_BUTTON_MIDDLE) {
-                    binding = m;
-                } else if (btn == InputConstants.MOUSE_BUTTON_RIGHT) {
-                    if (m == ModuleManager.KILL_AURA) {
-                        settings = 1;
-                    } else if (m == ModuleManager.HUD) {
-                        settings = 2;
-                    } else if (!m.settings.isEmpty()) {
-                        cur = m;
-                        settings = 3;
-                    }
-                }
+        int cw = colW();
+        for (int c = 0; c < CATS.length; c++) {
+            // Заголовок раздела: раскрыть или свернуть
+            if (in(mx, my, catX(c), top(), cw, HEAD_H)) {
+                ModuleManager.CAT_OPEN[c] = !ModuleManager.CAT_OPEN[c];
+                ModuleManager.save();
                 return true;
+            }
+            if (!ModuleManager.CAT_OPEN[c]) continue;
+
+            List<Module> mods = ModuleManager.inCategory(CATS[c]);
+            for (int j = 0; j < mods.size(); j++) {
+                Module m = mods.get(j);
+                if (in(mx, my, catX(c) + 4, rowY(j), cw - 8, ITEM_H)) {
+                    if (btn == InputConstants.MOUSE_BUTTON_LEFT) {
+                        m.toggle();
+                    } else if (btn == InputConstants.MOUSE_BUTTON_MIDDLE) {
+                        binding = m;
+                    } else if (btn == InputConstants.MOUSE_BUTTON_RIGHT) {
+                        if (m == ModuleManager.KILL_AURA) {
+                            settings = 1;
+                        } else if (m == ModuleManager.HUD) {
+                            settings = 2;
+                        } else if (!m.settings.isEmpty()) {
+                            cur = m;
+                            settings = 3;
+                        }
+                    }
+                    return true;
+                }
             }
         }
         return super.mouseClicked(event, doubleClick);

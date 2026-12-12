@@ -8,6 +8,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 public class ModuleManager {
@@ -31,12 +32,38 @@ public class ModuleManager {
     public static final Glide GLIDE = new Glide();
     // Разное
     public static final AutoRespawn AUTO_RESPAWN = new AutoRespawn();
+    public static final AutoTool AUTO_TOOL = new AutoTool();
 
     public static final List<Module> ALL = List.of(
         KILL_AURA, TRIGGER_BOT, AUTO_SWAP,
-        ESP, MOB_ESP, ITEM_ESP, NAME_TAGS, FULLBRIGHT, ZOOM, HUD,
         SPRINT, AUTO_WALK, FLY, SPEED, GLIDE,
-        AUTO_RESPAWN);
+        ESP, MOB_ESP, ITEM_ESP, NAME_TAGS, FULLBRIGHT, ZOOM,
+        AUTO_RESPAWN, AUTO_TOOL,
+        HUD);
+
+    /** Раскрыт ли раздел в меню (по порядку Category). */
+    public static final boolean[] CAT_OPEN = {true, true, true, true, true};
+
+    static {
+        cat(Category.COMBAT, KILL_AURA, TRIGGER_BOT, AUTO_SWAP);
+        cat(Category.MOVEMENT, SPRINT, AUTO_WALK, FLY, SPEED, GLIDE);
+        cat(Category.VISUAL, ESP, MOB_ESP, ITEM_ESP, NAME_TAGS, FULLBRIGHT, ZOOM);
+        cat(Category.PLAYER, AUTO_RESPAWN, AUTO_TOOL);
+        cat(Category.CLIENT, HUD);
+    }
+
+    private static void cat(Category c, Module... modules) {
+        for (Module m : modules) m.category = c;
+    }
+
+    /** Модули раздела в порядке списка. */
+    public static List<Module> inCategory(Category c) {
+        List<Module> out = new ArrayList<>();
+        for (Module m : ALL) {
+            if (m.category == c) out.add(m);
+        }
+        return out;
+    }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -86,6 +113,15 @@ public class ModuleManager {
                             if (o.has("x")) HUD.offX[i] = o.get("x").getAsInt();
                             if (o.has("y")) HUD.offY[i] = o.get("y").getAsInt();
                         }
+                    }
+                }
+            }
+
+            if (root.has("categories") && root.get("categories").isJsonObject()) {
+                JsonObject c = root.getAsJsonObject("categories");
+                for (Category cat : Category.values()) {
+                    if (c.has(cat.name()) && c.get(cat.name()).isJsonPrimitive()) {
+                        CAT_OPEN[cat.ordinal()] = c.get(cat.name()).getAsBoolean();
                     }
                 }
             }
@@ -144,6 +180,10 @@ public class ModuleManager {
                 all.add(m.name, o);
             }
             root.add("settings", all);
+
+            JsonObject cats = new JsonObject();
+            for (Category cat : Category.values()) cats.addProperty(cat.name(), CAT_OPEN[cat.ordinal()]);
+            root.add("categories", cats);
 
             Files.writeString(file(), GSON.toJson(root));
         } catch (IOException ignored) {}
