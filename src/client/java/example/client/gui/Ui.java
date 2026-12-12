@@ -120,4 +120,13 @@ public final class Ui {
         if (kx > x) rrect(g, x, y + 3, kx - x, 4, 2, active ? ACCENT : 0xFF4A4A5C);
         rrect(g, kx - 5, y, 10, 10, 5, active ? 0xFFFFFFFF : 0xFF8A8A9C);
     }
+
+    /** Маленькая стрелка-треугольник: вниз (раскрыто) или вправо (свёрнуто). */
+    public static void arrow(GuiGraphicsExtractor g, int cx, int cy, boolean open, int color) {
+        if (open) {
+            for (int i = 0; i < 4; i++) g.fill(cx - 3 + i, cy - 1 + i, cx + 4 - i, cy + i, color);
+        } else {
+            for (int i = 0; i < 4; i++) g.fill(cx - 1 + i, cy - 3 + i, cx + i, cy + 4 - i, color);
+        }
+    }
 }
