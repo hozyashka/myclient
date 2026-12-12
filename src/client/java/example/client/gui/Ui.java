@@ -10,7 +10,9 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Единый стиль меню и HUD: палитра, современный шрифт (Inter из ресурсов мода)
- * и скруглённые фигуры.
+ * и скруглённые фигуры. Всё рисуется в разрешении экрана (а не в крупных
+ * "пикселях" интерфейса), поэтому края и текст получаются гладкими.
+ * Координаты и размеры везде задаются в единицах интерфейса.
  */
 public final class Ui {
     private Ui() {}
@@ -30,22 +32,51 @@ public final class Ui {
     public static final int YELLOW = 0xFFFACC15;
     public static final int RED = 0xFFF87171;
 
-    /** Подстройка шрифта по вертикали в пикселях (если текст стоит выше или ниже). */
+    /** Подстройка шрифта по вертикали в единицах интерфейса (если текст стоит выше или ниже). */
     public static final int DY = 0;
 
-    private static final Style STYLE = Style.EMPTY.withFont(
-        new FontDescription.Resource(Identifier.fromNamespaceAndPath("myclient", "ui")));
+    private static final Style[] STYLES = new Style[7];
+
+    /** Масштаб интерфейса: сколько пикселей экрана в одной единице. */
+    public static int scale() {
+        Minecraft mc = Minecraft.getInstance();
+        int gw = mc.getWindow().getGuiScaledWidth();
+        if (gw <= 0) return 2;
+        double s = (double) mc.getWindow().getScreenWidth() / gw;
+        return Math.max(1, Math.min(6, (int) Math.round(s)));
+    }
+
+    private static Style style(int s) {
+        if (STYLES[s] == null) {
+            STYLES[s] = Style.EMPTY.withFont(
+                new FontDescription.Resource(Identifier.fromNamespaceAndPath("myclient", "ui" + s)));
+        }
+        return STYLES[s];
+    }
+
+    public static int alpha(int color, double f) {
+        int a = (int) Math.round((color >>> 24) * Math.max(0.0, Math.min(1.0, f)));
+        return (a << 24) | (color & 0xFFFFFF);
+    }
 
     // ---------------- Текст ----------------
 
     public static Font font() { return Minecraft.getInstance().font; }
 
-    public static Component c(String s) { return Component.literal(s).withStyle(STYLE); }
-
-    public static int width(String s) { return font().width(c(s)); }
+    public static int width(String s) {
+        int sc = scale();
+        Component c = Component.literal(s).withStyle(style(sc));
+        return (int) Math.ceil(font().width(c) / (double) sc);
+    }
 
     public static void text(GuiGraphicsExtractor g, String s, int x, int y, int color) {
-        g.text(font(), c(s), x, y + DY, color, false);
+        int sc = scale();
+        Component c = Component.literal(s).withStyle(style(sc));
+        var m = g.pose();
+        m.pushMatrix();
+        m.scale(1f / sc, 1f / sc);
+        g.text(font(), c, x * sc, (y + DY) * sc, color, false);
+        m.popMatrix();
     }
 
     public static void centered(GuiGraphicsExtractor g, String s, int cx, int y, int color) {
@@ -58,9 +89,18 @@ public final class Ui {
 
     // ---------------- Фигуры ----------------
 
-    /** Скруглённый прямоугольник со сглаженными краями. */
+    /** Скруглённый прямоугольник: рисуется в пикселях экрана со сглаженными краями. */
     public static void rrect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) return;
+        int s = scale();
+        var m = g.pose();
+        m.pushMatrix();
+        m.scale(1f / s, 1f / s);
+        rrectRaw(g, x * s, y * s, w * s, h * s, r * s, color);
+        m.popMatrix();
+    }
+
+    private static void rrectRaw(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
         if (r == 0) {
             g.fill(x, y, x + w, y + h, color);
@@ -87,6 +127,62 @@ public final class Ui {
                 g.fill(x + w - fl - 1, y + h - 1 - i, x + w - fl, y + h - i, ca);
             }
         }
+    }
+
+    /** Кольцо радиуса r и толщины t (единицы интерфейса) с центром в (cx, cy). */
+    public static void ring(GuiGraphicsExtractor g, double cx, double cy, double r, double t, int color) {
+        int s = scale();
+        var m = g.pose();
+        m.pushMatrix();
+        m.scale(1f / s, 1f / s);
+        double big = r * s, small = Math.max(0.0, (r - t) * s), x0 = cx * s, y0 = cy * s;
+        int top = (int) Math.floor(y0 - big), bottom = (int) Math.ceil(y0 + big);
+        for (int py = top; py <= bottom; py++) {
+            double dy = py + 0.5 - y0;
+            double ho = big * big - dy * dy;
+            if (ho <= 0) continue;
+            double wo = Math.sqrt(ho);
+            double hi = small * small - dy * dy;
+            int ox0 = (int) Math.round(x0 - wo), ox1 = (int) Math.round(x0 + wo);
+            if (hi <= 0) {
+                if (ox0 < ox1) g.fill(ox0, py, ox1, py + 1, color);
+            } else {
+                double wi = Math.sqrt(hi);
+                int ix0 = (int) Math.round(x0 - wi), ix1 = (int) Math.round(x0 + wi);
+                if (ox0 < ix0) g.fill(ox0, py, ix0, py + 1, color);
+                if (ix1 < ox1) g.fill(ix1, py, ox1, py + 1, color);
+            }
+        }
+        m.popMatrix();
+    }
+
+    /** Дуга-кольцо: заполненная доля frac (0..1) по часовой стрелке от верха. */
+    public static void arc(GuiGraphicsExtractor g, double cx, double cy, double r, double t, double frac, int color) {
+        if (frac <= 0.0) return;
+        if (frac >= 0.999) {
+            ring(g, cx, cy, r, t, color);
+            return;
+        }
+        int s = scale();
+        var m = g.pose();
+        m.pushMatrix();
+        m.scale(1f / s, 1f / s);
+        double big = r * s, small = Math.max(0.0, (r - t) * s), x0 = cx * s, y0 = cy * s;
+        double limit = frac * 2.0 * Math.PI;
+        int top = (int) Math.floor(y0 - big), bottom = (int) Math.ceil(y0 + big);
+        int left = (int) Math.floor(x0 - big), rightEdge = (int) Math.ceil(x0 + big);
+        for (int py = top; py <= bottom; py++) {
+            double dy = py + 0.5 - y0;
+            for (int px = left; px <= rightEdge; px++) {
+                double dx = px + 0.5 - x0;
+                double d2 = dx * dx + dy * dy;
+                if (d2 > big * big || d2 < small * small) continue;
+                double ang = Math.atan2(dx, -dy);
+                if (ang < 0) ang += 2.0 * Math.PI;
+                if (ang <= limit) g.fill(px, py, px + 1, py + 1, color);
+            }
+        }
+        m.popMatrix();
     }
 
     /** Панель с тонкой скруглённой рамкой. */
@@ -123,10 +219,16 @@ public final class Ui {
 
     /** Маленькая стрелка-треугольник: вниз (раскрыто) или вправо (свёрнуто). */
     public static void arrow(GuiGraphicsExtractor g, int cx, int cy, boolean open, int color) {
+        int s = scale();
+        var m = g.pose();
+        m.pushMatrix();
+        m.scale(1f / s, 1f / s);
+        int x = cx * s, y = cy * s, n = 4 * s;
         if (open) {
-            for (int i = 0; i < 4; i++) g.fill(cx - 3 + i, cy - 1 + i, cx + 4 - i, cy + i, color);
+            for (int i = 0; i < n; i++) g.fill(x - n + 1 + i, y - s + i, x + n - i, y - s + i + 1, color);
         } else {
-            for (int i = 0; i < 4; i++) g.fill(cx - 1 + i, cy - 3 + i, cx + i, cy + 4 - i, color);
+            for (int i = 0; i < n; i++) g.fill(x - s + i, y - n + 1 + i, x - s + i + 1, y + n - i, color);
         }
+        m.popMatrix();
     }
 }

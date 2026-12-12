@@ -2,6 +2,6 @@
   "required": true,
   "package": "example.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["EntityMixin", "EntityRendererMixin"],
+  "client": ["EntityMixin", "EntityRendererMixin", "ChatScreenMixin"],
   "injectors": { "defaultRequire": 1 }
 }
