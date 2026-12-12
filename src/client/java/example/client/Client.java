@@ -2,6 +2,7 @@ package example.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import example.client.gui.ClickGuiScreen;
+import example.client.gui.FovHud;
 import example.client.module.Module;
 import example.client.module.ModuleManager;
 import net.fabricmc.api.ClientModInitializer;
@@ -20,7 +21,7 @@ public class Client implements ClientModInitializer {
     private KeyMapping openGui;
 
     private boolean pressedNow(Object id, int key) {
-        if (key == Integer.MIN_VALUE || key < 0) return false;
+        if (key < 0) return false;
         boolean down = InputConstants.isKeyDown(key);
         boolean was = wasDown.getOrDefault(id, false);
         wasDown.put(id, down);
@@ -58,6 +59,7 @@ public class Client implements ClientModInitializer {
                 graphics.text(mc.font, m.name, 4, y, 0xFF55FF55, true);
                 y += 10;
             }
+            FovHud.render(graphics, mc);
         });
     }
 }
