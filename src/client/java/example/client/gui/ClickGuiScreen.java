@@ -1,6 +1,7 @@
 package example.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 import example.client.module.Hud;
 import example.client.module.KillAura;
 import example.client.module.Module;
@@ -33,6 +34,7 @@ public class ClickGuiScreen extends Screen {
     // Раскладка "таблеток" HUD (считается один раз, когда доступен шрифт)
     private int[] chipX, chipY, chipW;
     private int hudH;
+    private int editY;
 
     public ClickGuiScreen() { super(Component.literal("MyClient")); }
 
@@ -70,7 +72,8 @@ public class ClickGuiScreen extends Screen {
             chipW[i] = cw;
             x += cw + 4;
         }
-        hudH = y + 14 + 12;
+        editY = y + 14 + 8;
+        hudH = editY + 14 + 10;
     }
 
     private static String keyName(int key) {
@@ -154,6 +157,8 @@ public class ClickGuiScreen extends Screen {
             g.fill(bx, by + 1, bx + bw, by + 13, color);
             g.centeredText(this.font, Hud.LABELS[i], bx + bw / 2, by + 3, 0xFFFFFFFF);
         }
+
+        button(g, px + PAD, py + editY, HW - 2 * PAD, 14, "Edit positions (move panels)", true);
     }
 
     private void button(GuiGraphicsExtractor g, int x, int y, int w, int h, String text, boolean active) {
@@ -207,6 +212,11 @@ public class ClickGuiScreen extends Screen {
     private void hudClick(double mx, double my) {
         ensureChips();
         int px = hLeft(), py = hTop();
+        if (in(mx, my, px + PAD, py + editY, HW - 2 * PAD, 14)) {
+            ModuleManager.save();
+            Minecraft.getInstance().gui.setScreen(new HudEditScreen());
+            return;
+        }
         for (int i = 0; i < Hud.LABELS.length; i++) {
             if (in(mx, my, px + chipX[i], py + chipY[i], chipW[i], 14)) {
                 ModuleManager.HUD.flip(i);

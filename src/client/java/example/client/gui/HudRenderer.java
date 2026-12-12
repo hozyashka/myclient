@@ -64,7 +64,8 @@ public final class HudRenderer {
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
 
-        editing = mc.gui.screen() instanceof ChatScreen;
+        var scr = mc.gui.screen();
+        editing = scr instanceof ChatScreen || scr instanceof HudEditScreen;
         handleMouse(mc, hud, w, h);
         Arrays.fill(SHOWN, false);
 
@@ -88,18 +89,63 @@ public final class HudRenderer {
         if (hud.is(Hud.PERSONAL)) personal(g, mc, hud);
 
         if (editing) {
-            g.centeredText(mc.font, "HUD edit: drag panels with the mouse", w / 2, 24, GRAY);
+            String hint = mc.gui.screen() instanceof ChatScreen
+                ? String.format("HUD edit: drag panels  [mouse %.0f,%.0f L=%s]", dbgX, dbgY, dbgDown ? "1" : "0")
+                : "HUD edit";
+            g.centeredText(mc.font, hint, w / 2, 24, GRAY);
         }
     }
 
     // ---------------- Перетаскивание ----------------
 
+    private static double dbgX, dbgY;
+    private static boolean dbgDown;
+
+    public static boolean isDragging() { return dragging >= 0; }
+
+    /** Берёт панель под курсором. Координаты - в пикселях интерфейса. */
+    public static boolean beginDrag(double mx, double my) {
+        Hud hud = ModuleManager.HUD;
+        for (int i = N - 1; i >= 0; i--) {
+            if (SHOWN[i] && mx >= RX[i] && mx < RX[i] + RW[i] && my >= RY[i] && my < RY[i] + RH[i]) {
+                dragging = i;
+                grabX = (int) mx - RX[i];
+                grabY = (int) my - RY[i];
+                baseX = RX[i] - hud.offX[i];
+                baseY = RY[i] - hud.offY[i];
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Переносит взятую панель к курсору (не выходя за экран). */
+    public static void dragTo(double mx, double my, int w, int h) {
+        if (dragging < 0) return;
+        Hud hud = ModuleManager.HUD;
+        int nx = Math.max(0, Math.min((int) mx - grabX, Math.max(0, w - RW[dragging])));
+        int ny = Math.max(0, Math.min((int) my - grabY, Math.max(0, h - RH[dragging])));
+        hud.offX[dragging] = nx - baseX;
+        hud.offY[dragging] = ny - baseY;
+    }
+
+    /** Отпускает панель и сохраняет позиции. */
+    public static void endDrag() {
+        if (dragging >= 0) {
+            dragging = -1;
+            ModuleManager.save();
+        }
+    }
+
+    /** Перетаскивание в чате: положение мыши и кнопка читаются напрямую. */
     private static void handleMouse(Minecraft mc, Hud hud, int w, int h) {
         if (!editing) {
-            if (dragging >= 0) {
-                dragging = -1;
-                ModuleManager.save();
-            }
+            endDrag();
+            prevDown = false;
+            return;
+        }
+        // В редакторе HUD перетаскивание ведёт сам экран
+        if (!(mc.gui.screen() instanceof ChatScreen)) {
             prevDown = false;
             return;
         }
@@ -107,31 +153,13 @@ public final class HudRenderer {
         double mx = mc.mouseHandler.xpos() * w / mc.getWindow().getScreenWidth();
         double my = mc.mouseHandler.ypos() * h / mc.getWindow().getScreenHeight();
         boolean down = mc.mouseHandler.isLeftPressed();
+        dbgX = mx;
+        dbgY = my;
+        dbgDown = down;
 
-        if (down && !prevDown) {
-            for (int i = N - 1; i >= 0; i--) {
-                if (SHOWN[i] && mx >= RX[i] && mx < RX[i] + RW[i] && my >= RY[i] && my < RY[i] + RH[i]) {
-                    dragging = i;
-                    grabX = (int) mx - RX[i];
-                    grabY = (int) my - RY[i];
-                    baseX = RX[i] - hud.offX[i];
-                    baseY = RY[i] - hud.offY[i];
-                    break;
-                }
-            }
-        }
-
-        if (down && dragging >= 0) {
-            int nx = Math.max(0, Math.min((int) mx - grabX, Math.max(0, w - RW[dragging])));
-            int ny = Math.max(0, Math.min((int) my - grabY, Math.max(0, h - RH[dragging])));
-            hud.offX[dragging] = nx - baseX;
-            hud.offY[dragging] = ny - baseY;
-        }
-
-        if (!down && dragging >= 0) {
-            dragging = -1;
-            ModuleManager.save();
-        }
+        if (down && !prevDown) beginDrag(mx, my);
+        if (down && dragging >= 0) dragTo(mx, my, w, h);
+        if (!down && dragging >= 0) endDrag();
         prevDown = down;
     }
 
