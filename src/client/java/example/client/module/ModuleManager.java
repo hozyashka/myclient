@@ -16,9 +16,10 @@ public class ModuleManager {
     public static final AutoSwap AUTO_SWAP = new AutoSwap();
     public static final KillAura KILL_AURA = new KillAura(AUTO_SWAP);
     public static final TriggerBot TRIGGER_BOT = new TriggerBot(AUTO_SWAP);
+    public static final Hud HUD = new Hud();
 
     public static final List<Module> ALL =
-        List.of(ESP, NAME_TAGS, KILL_AURA, TRIGGER_BOT, AUTO_SWAP);
+        List.of(ESP, NAME_TAGS, KILL_AURA, TRIGGER_BOT, HUD, AUTO_SWAP);
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -52,6 +53,13 @@ public class ModuleManager {
                 if (k.has("fov")) ka.fov = Math.max(10f, Math.min(360f, k.get("fov").getAsFloat()));
                 if (k.has("showFov")) ka.showFov = k.get("showFov").getAsBoolean();
             }
+
+            if (root.has("hud") && root.get("hud").isJsonObject()) {
+                JsonObject h = root.getAsJsonObject("hud");
+                for (int i = 0; i < Hud.IDS.length; i++) {
+                    if (h.has(Hud.IDS[i])) HUD.set(i, h.get(Hud.IDS[i]).getAsBoolean());
+                }
+            }
         } catch (Exception ignored) {}
     }
 
@@ -69,6 +77,10 @@ public class ModuleManager {
             k.addProperty("fov", ka.fov);
             k.addProperty("showFov", ka.showFov);
             root.add("killaura", k);
+
+            JsonObject h = new JsonObject();
+            for (int i = 0; i < Hud.IDS.length; i++) h.addProperty(Hud.IDS[i], HUD.is(i));
+            root.add("hud", h);
 
             Files.writeString(file(), GSON.toJson(root));
         } catch (IOException ignored) {}

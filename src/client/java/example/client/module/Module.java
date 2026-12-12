@@ -1,5 +1,6 @@
 package example.client.module;
 
+import example.client.gui.HudRenderer;
 import net.minecraft.client.Minecraft;
 
 public abstract class Module {
@@ -15,6 +16,7 @@ public abstract class Module {
     public void toggle() {
         enabled = !enabled;
         if (!enabled) onDisable();
+        HudRenderer.notify(name + (enabled ? " ON" : " OFF"));
     }
 
     protected void onDisable() {}

@@ -3,6 +3,7 @@ package example.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import example.client.gui.ClickGuiScreen;
 import example.client.gui.FovHud;
+import example.client.gui.HudRenderer;
 import example.client.module.Module;
 import example.client.module.ModuleManager;
 import net.fabricmc.api.ClientModInitializer;
@@ -60,6 +61,7 @@ public class Client implements ClientModInitializer {
                 y += 10;
             }
             FovHud.render(graphics, mc);
+            HudRenderer.render(graphics, mc);
         });
     }
 }

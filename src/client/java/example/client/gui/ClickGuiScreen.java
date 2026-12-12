@@ -1,6 +1,7 @@
 package example.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import example.client.module.Hud;
 import example.client.module.KillAura;
 import example.client.module.Module;
 import example.client.module.ModuleManager;
@@ -13,18 +14,25 @@ import net.minecraft.network.chat.Component;
 /**
  * ЛКМ по модулю - включить/выключить.
  * СКМ (колёсико) - окно назначения бинда.
- * ПКМ по KillAura - окно настроек.
+ * ПКМ по KillAura или HUD - окно настроек.
  */
 public class ClickGuiScreen extends Screen {
     private static final int W = 230, ROW = 16;
 
-    // Окно настроек
+    // Окно настроек KillAura
     private static final int PW = 210, PH = 122, PAD = 12;
+    // Окно настроек HUD
+    private static final int HW = 270;
 
     private Module binding;
-    private boolean settingsOpen;
+    /** 0 - закрыто, 1 - KillAura, 2 - HUD. */
+    private int settings;
     /** 0 - нет, 1 - слайдер дальности, 2 - слайдер FOV. */
     private int dragging;
+
+    // Раскладка "таблеток" HUD (считается один раз, когда доступен шрифт)
+    private int[] chipX, chipY, chipW;
+    private int hudH;
 
     public ClickGuiScreen() { super(Component.literal("MyClient")); }
 
@@ -39,11 +47,31 @@ public class ClickGuiScreen extends Screen {
     private int sx() { return pLeft() + PAD; }
     private int sw() { return PW - 2 * PAD; }
 
-    // Вертикальные позиции элементов окна настроек
     private int modeY() { return pTop() + 22; }
     private int rangeSliderY() { return pTop() + 56; }
     private int fovSliderY() { return pTop() + 84; }
     private int showY() { return pTop() + 100; }
+
+    private int hLeft() { return (this.width - HW) / 2; }
+    private int hTop() { ensureChips(); return (this.height - hudH) / 2; }
+
+    private void ensureChips() {
+        if (chipX != null) return;
+        int n = Hud.LABELS.length;
+        chipX = new int[n];
+        chipY = new int[n];
+        chipW = new int[n];
+        int x = PAD, y = 26, maxX = HW - PAD;
+        for (int i = 0; i < n; i++) {
+            int cw = this.font.width(Hud.LABELS[i]) + 14;
+            if (x + cw > maxX && x > PAD) { x = PAD; y += 18; }
+            chipX[i] = x;
+            chipY[i] = y;
+            chipW[i] = cw;
+            x += cw + 4;
+        }
+        hudH = y + 14 + 12;
+    }
 
     private static String keyName(int key) {
         if (key < 0) return "NONE";
@@ -61,7 +89,7 @@ public class ClickGuiScreen extends Screen {
         g.centeredText(this.font, "MyClient  LMB on/off | MMB bind | RMB settings",
             this.width / 2, y0 - 14, 0xFFFFFFFF);
 
-        boolean covered = binding != null || settingsOpen;
+        boolean covered = binding != null || settings != 0;
         int y = y0;
         for (Module m : ModuleManager.ALL) {
             boolean hover = !covered && mx >= x && mx <= x + W && my >= y && my < y + ROW;
@@ -74,7 +102,8 @@ public class ClickGuiScreen extends Screen {
             y += ROW;
         }
 
-        if (settingsOpen) drawSettings(g);
+        if (settings == 1) drawKillAura(g);
+        else if (settings == 2) drawHud(g);
 
         if (binding != null) {
             int cx = this.width / 2, cy = this.height / 2;
@@ -87,7 +116,7 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private void drawSettings(GuiGraphicsExtractor g) {
+    private void drawKillAura(GuiGraphicsExtractor g) {
         KillAura ka = ModuleManager.KILL_AURA;
         int px = pLeft(), py = pTop(), sx = sx(), sw = sw();
 
@@ -95,22 +124,37 @@ public class ClickGuiScreen extends Screen {
         g.outline(px, py, PW, PH, 0xFFFFFFFF);
         g.centeredText(this.font, "KillAura - settings", this.width / 2, py + 8, 0xFFFFFFFF);
 
-        // Режим
         button(g, sx, modeY(), sw, 14,
             "Mode: " + (ka.mode == KillAura.Mode.NORMAL ? "NORMAL" : "FOV"), true);
 
-        // Дальность
         g.text(this.font, "Range: " + ka.range + " blocks", sx, py + 44, 0xFFFFFFFF, true);
         slider(g, sx, rangeSliderY(), sw, (ka.range - 1.0) / 6.0, true);
 
-        // Угол FOV
         boolean fovMode = ka.mode == KillAura.Mode.FOV;
         g.text(this.font, "FOV angle: " + (int) ka.fov + " deg", sx, py + 72,
             fovMode ? 0xFFFFFFFF : 0xFF888888, true);
         slider(g, sx, fovSliderY(), sw, (ka.fov - 10.0) / 350.0, fovMode);
 
-        // Показ FOV
         button(g, sx, showY(), sw, 14, "Show FOV: " + (ka.showFov ? "ON" : "OFF"), ka.showFov);
+    }
+
+    /** Окно HUD: "таблетки", фиолетовые = показывается. */
+    private void drawHud(GuiGraphicsExtractor g) {
+        ensureChips();
+        Hud hud = ModuleManager.HUD;
+        int px = hLeft(), py = hTop();
+
+        g.fill(px, py, px + HW, py + hudH, 0xFF111111);
+        g.outline(px, py, HW, hudH, 0xFFFFFFFF);
+        g.centeredText(this.font, "HUD - what to show", this.width / 2, py + 8, 0xFFFFFFFF);
+
+        for (int i = 0; i < Hud.LABELS.length; i++) {
+            int bx = px + chipX[i], by = py + chipY[i], bw = chipW[i];
+            int color = hud.is(i) ? 0xFF8B5CF6 : 0xFF3A3A3A;
+            g.fill(bx + 1, by, bx + bw - 1, by + 14, color);
+            g.fill(bx, by + 1, bx + bw, by + 13, color);
+            g.centeredText(this.font, Hud.LABELS[i], bx + bw / 2, by + 3, 0xFFFFFFFF);
+        }
     }
 
     private void button(GuiGraphicsExtractor g, int x, int y, int w, int h, String text, boolean active) {
@@ -142,7 +186,7 @@ public class ClickGuiScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    private void settingsClick(double mx, double my) {
+    private void killAuraClick(double mx, double my) {
         KillAura ka = ModuleManager.KILL_AURA;
         int sx = sx(), sw = sw();
 
@@ -161,6 +205,18 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
+    private void hudClick(double mx, double my) {
+        ensureChips();
+        int px = hLeft(), py = hTop();
+        for (int i = 0; i < Hud.LABELS.length; i++) {
+            if (in(mx, my, px + chipX[i], py + chipY[i], chipW[i], 14)) {
+                ModuleManager.HUD.flip(i);
+                ModuleManager.save();
+                return;
+            }
+        }
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
@@ -171,11 +227,17 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
-        if (settingsOpen) {
-            if (in(mx, my, pLeft(), pTop(), PW, PH)) {
-                if (btn == InputConstants.MOUSE_BUTTON_LEFT) settingsClick(mx, my);
+        if (settings != 0) {
+            boolean inside = settings == 1
+                ? in(mx, my, pLeft(), pTop(), PW, PH)
+                : in(mx, my, hLeft(), hTop(), HW, hudH);
+            if (inside) {
+                if (btn == InputConstants.MOUSE_BUTTON_LEFT) {
+                    if (settings == 1) killAuraClick(mx, my);
+                    else hudClick(mx, my);
+                }
             } else {
-                settingsOpen = false;
+                settings = 0;
                 ModuleManager.save();
             }
             return true;
@@ -185,10 +247,13 @@ public class ClickGuiScreen extends Screen {
         int y = top();
         for (Module m : ModuleManager.ALL) {
             if (mx >= x && mx <= x + W && my >= y && my < y + ROW) {
-                if (btn == InputConstants.MOUSE_BUTTON_LEFT) m.toggle();
-                else if (btn == InputConstants.MOUSE_BUTTON_MIDDLE) binding = m;
-                else if (btn == InputConstants.MOUSE_BUTTON_RIGHT && m == ModuleManager.KILL_AURA) {
-                    settingsOpen = true;
+                if (btn == InputConstants.MOUSE_BUTTON_LEFT) {
+                    m.toggle();
+                } else if (btn == InputConstants.MOUSE_BUTTON_MIDDLE) {
+                    binding = m;
+                } else if (btn == InputConstants.MOUSE_BUTTON_RIGHT) {
+                    if (m == ModuleManager.KILL_AURA) settings = 1;
+                    else if (m == ModuleManager.HUD) settings = 2;
                 }
                 return true;
             }
@@ -234,8 +299,8 @@ public class ClickGuiScreen extends Screen {
             }
             return true;
         }
-        if (settingsOpen && key == InputConstants.KEY_ESCAPE) {
-            settingsOpen = false;
+        if (settings != 0 && key == InputConstants.KEY_ESCAPE) {
+            settings = 0;
             ModuleManager.save();
             return true;
         }
