@@ -40,7 +40,7 @@ public final class FovHud {
         }
 
         if (r < h / 2) {
-            g.text(mc.font, "FOV " + (int) ka.fov, cx - 18, cy + r + 4, 0xFFFFFFFF, true);
+            Ui.centered(g, "FOV " + (int) ka.fov, cx, cy + r + 4, Ui.TEXT);
         }
     }
 }

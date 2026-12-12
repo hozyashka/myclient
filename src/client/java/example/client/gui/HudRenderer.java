@@ -23,16 +23,13 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Отрисовка панелей HUD. Какие панели показывать - решает модуль Hud.
- * При открытом чате (T) панели можно перетаскивать мышью, позиции сохраняются.
+ * Отрисовка панелей HUD в едином современном стиле (скруглённые карточки,
+ * шрифт мода). При открытом чате (T) или в редакторе панели можно перетаскивать.
  */
 public final class HudRenderer {
     private HudRenderer() {}
 
     private static final int N = Hud.COUNT;
-    private static final int WHITE = 0xFFFFFFFF;
-    private static final int GRAY = 0xFFAAAAAA;
-    private static final int PURPLE = 0xFF8B5CF6;
 
     // Уведомления для "динамического острова"
     private static String note = "";
@@ -81,18 +78,17 @@ public final class HudRenderer {
         if (hud.is(Hud.EFFECTS)) effects(g, mc, hud, w);
         if (hud.is(Hud.KEYS)) keys(g, mc, hud, h);
         if (hud.is(Hud.TARGET)) target(g, mc, hud, w, h);
-        if (hud.is(Hud.BINDS)) binds(g, mc, hud, w, h);
+        if (hud.is(Hud.BINDS)) binds(g, hud, w, h);
         if (hud.is(Hud.WORLD)) world(g, mc, hud, h);
         if (hud.is(Hud.PLAYER)) player(g, mc, hud, h);
         if (hud.is(Hud.ARMOR)) armor(g, mc, hud, w, h);
         if (hud.is(Hud.TOTEMS)) totems(g, mc, hud, w, h);
         if (hud.is(Hud.PERSONAL)) personal(g, mc, hud);
 
-        if (editing) {
-            String hint = mc.gui.screen() instanceof ChatScreen
-                ? String.format("HUD edit: drag panels  [mouse %.0f,%.0f L=%s]", dbgX, dbgY, dbgDown ? "1" : "0")
-                : "HUD edit";
-            g.centeredText(mc.font, hint, w / 2, 24, GRAY);
+        if (editing && scr instanceof ChatScreen) {
+            String hint = String.format("HUD edit: drag panels  [mouse %.0f,%.0f L=%s]",
+                dbgX, dbgY, dbgDown ? "1" : "0");
+            Ui.centered(g, hint, w / 2, 28, Ui.DIM);
         }
     }
 
@@ -169,19 +165,19 @@ public final class HudRenderer {
         RW[idx] = w;
         RH[idx] = h;
         SHOWN[idx] = true;
-        if (editing) g.outline(x, y, w, h, idx == dragging ? PURPLE : 0x88FFFFFF);
+        if (editing) {
+            Ui.rrect(g, x - 1, y - 1, w + 2, h + 2, 8, idx == dragging ? 0x558B7CFF : 0x22FFFFFF);
+        }
     }
 
     // ---------------- Вспомогательное ----------------
 
-    private static void box(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0x99000000);
+    private static void card(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        Ui.rrect(g, x, y, w, h, 7, Ui.HUD_BG);
     }
 
-    private static void pill(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
-        g.fill(x + 2, y, x + w - 2, y + h, color);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, color);
-        g.fill(x, y + 2, x + w, y + h - 2, color);
+    private static void title(GuiGraphicsExtractor g, String s, int x, int y) {
+        Ui.text(g, s, x + 8, y + 5, Ui.ACCENT);
     }
 
     private static String cut(String s, int max) {
@@ -190,17 +186,17 @@ public final class HudRenderer {
 
     // ---------------- Панели ----------------
 
-    /** Динамический остров: ник и FPS, а при переключении модуля - уведомление. */
+    /** Динамический остров: ник и FPS, при переключении модуля - уведомление. */
     private static void island(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int w) {
-        String text = System.currentTimeMillis() < noteUntil
-            ? note
-            : mc.player.getName().getString() + "  |  " + fps + " FPS";
-        int tw = mc.font.width(text) + 20;
+        boolean noteOn = System.currentTimeMillis() < noteUntil;
+        String text = noteOn ? note : mc.player.getName().getString() + "   " + fps + " FPS";
+        int tw = Ui.width(text) + 36;
         int x = (w - tw) / 2 + hud.offX[Hud.ISLAND];
-        int y = 4 + hud.offY[Hud.ISLAND];
-        pill(g, x, y, tw, 14, 0xCC000000);
-        g.centeredText(mc.font, text, x + tw / 2, y + 3, WHITE);
-        reg(g, Hud.ISLAND, x, y, tw, 14);
+        int y = 6 + hud.offY[Hud.ISLAND];
+        Ui.rrect(g, x, y, tw, 20, 10, 0xD0101018);
+        Ui.rrect(g, x + 8, y + 7, 6, 6, 3, noteOn ? Ui.GREEN : Ui.ACCENT);
+        Ui.text(g, text, x + 20, y + 5, Ui.TEXT);
+        reg(g, Hud.ISLAND, x, y, tw, 20);
     }
 
     /** Активные эффекты. */
@@ -208,13 +204,14 @@ public final class HudRenderer {
         Collection<MobEffectInstance> list = mc.player.getActiveEffects();
         if (list.isEmpty() && !editing) return;
         int rows = Math.max(1, list.size());
-        int bw = 120, bh = rows * 10 + 8;
-        int x = w - 124 + hud.offX[Hud.EFFECTS];
-        int y = 24 + hud.offY[Hud.EFFECTS];
-        box(g, x, y, bw, bh);
-        int ty = y + 4;
+        int bw = 136, bh = 22 + rows * 12 + 4;
+        int x = w - bw - 6 + hud.offX[Hud.EFFECTS];
+        int y = 34 + hud.offY[Hud.EFFECTS];
+        card(g, x, y, bw, bh);
+        title(g, "Effects", x, y);
+        int ty = y + 21;
         if (list.isEmpty()) {
-            g.text(mc.font, "Effects", x + 4, ty, GRAY, true);
+            Ui.text(g, "none", x + 8, ty, Ui.DIM);
         }
         for (MobEffectInstance e : list) {
             String name = e.getEffect().value().getDisplayName().getString();
@@ -226,9 +223,9 @@ public final class HudRenderer {
                 int s = e.getDuration() / 20;
                 time = String.format("%d:%02d", s / 60, s % 60);
             }
-            g.text(mc.font, cut(name, 16), x + 4, ty, WHITE, true);
-            g.text(mc.font, time, x + bw - 4 - mc.font.width(time), ty, GRAY, true);
-            ty += 10;
+            Ui.text(g, cut(name, 15), x + 8, ty, Ui.TEXT);
+            Ui.right(g, time, x + bw - 8, ty, Ui.DIM);
+            ty += 12;
         }
         reg(g, Hud.EFFECTS, x, y, bw, bh);
     }
@@ -236,19 +233,19 @@ public final class HudRenderer {
     /** Клавиши WASD и кнопки мыши. */
     private static void keys(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int h) {
         int x = 8 + hud.offX[Hud.KEYS];
-        int y = h / 2 - 20 + hud.offY[Hud.KEYS];
-        key(g, mc, x + 18, y, 16, "W", mc.options.keyUp.isDown());
-        key(g, mc, x, y + 18, 16, "A", mc.options.keyLeft.isDown());
-        key(g, mc, x + 18, y + 18, 16, "S", mc.options.keyDown.isDown());
-        key(g, mc, x + 36, y + 18, 16, "D", mc.options.keyRight.isDown());
-        key(g, mc, x, y + 36, 26, "LMB", mc.options.keyAttack.isDown());
-        key(g, mc, x + 26, y + 36, 26, "RMB", mc.options.keyUse.isDown());
-        reg(g, Hud.KEYS, x, y, 52, 52);
+        int y = h / 2 - 30 + hud.offY[Hud.KEYS];
+        key(g, x + 20, y, 18, "W", mc.options.keyUp.isDown());
+        key(g, x, y + 20, 18, "A", mc.options.keyLeft.isDown());
+        key(g, x + 20, y + 20, 18, "S", mc.options.keyDown.isDown());
+        key(g, x + 40, y + 20, 18, "D", mc.options.keyRight.isDown());
+        key(g, x, y + 40, 29, "LMB", mc.options.keyAttack.isDown());
+        key(g, x + 29, y + 40, 29, "RMB", mc.options.keyUse.isDown());
+        reg(g, Hud.KEYS, x, y, 58, 58);
     }
 
-    private static void key(GuiGraphicsExtractor g, Minecraft mc, int x, int y, int w, String label, boolean down) {
-        g.fill(x, y, x + w, y + 16, down ? 0xCC8B5CF6 : 0x99000000);
-        g.centeredText(mc.font, label, x + w / 2, y + 4, WHITE);
+    private static void key(GuiGraphicsExtractor g, int x, int y, int w, String label, boolean down) {
+        Ui.rrect(g, x, y, w - 2, 18, 5, down ? Ui.ACCENT : Ui.HUD_BG);
+        Ui.centered(g, label, x + (w - 2) / 2, y + 5, down ? Ui.TEXT : Ui.DIM);
     }
 
     /** Цель: игрок под прицелом или ближайший в 8 блоках. */
@@ -267,47 +264,51 @@ public final class HudRenderer {
         }
         if (t == null && !editing) return;
 
-        int x = w / 2 + 14 + hud.offX[Hud.TARGET];
-        int y = h / 2 + 14 + hud.offY[Hud.TARGET];
-        box(g, x, y, 116, 34);
+        int bw = 132, bh = 46;
+        int x = w / 2 + 16 + hud.offX[Hud.TARGET];
+        int y = h / 2 + 16 + hud.offY[Hud.TARGET];
+        card(g, x, y, bw, bh);
         if (t == null) {
-            g.text(mc.font, "Target", x + 4, y + 3, GRAY, true);
-            reg(g, Hud.TARGET, x, y, 116, 34);
+            title(g, "Target", x, y);
+            reg(g, Hud.TARGET, x, y, bw, bh);
             return;
         }
-        g.text(mc.font, cut(t.getName().getString(), 18), x + 4, y + 3, WHITE, true);
+        Ui.text(g, cut(t.getName().getString(), 16), x + 8, y + 6, Ui.TEXT);
 
         float hp = t.getHealth();
         float max = Math.max(1f, t.getMaxHealth());
         float ratio = Math.max(0f, Math.min(1f, hp / max));
-        int color = ratio > 0.6f ? 0xFF55FF55 : ratio > 0.3f ? 0xFFFFFF55 : 0xFFFF5555;
-        g.fill(x + 4, y + 14, x + 112, y + 18, 0xFF333333);
-        g.fill(x + 4, y + 14, x + 4 + (int) (108 * ratio), y + 18, color);
-        String info = String.format("%.1f HP  %.1f m", hp + t.getAbsorptionAmount(), me.distanceTo(t));
-        g.text(mc.font, info, x + 4, y + 22, GRAY, true);
-        reg(g, Hud.TARGET, x, y, 116, 34);
+        int color = ratio > 0.6f ? Ui.GREEN : ratio > 0.3f ? Ui.YELLOW : Ui.RED;
+        Ui.rrect(g, x + 8, y + 22, bw - 16, 6, 3, 0x40FFFFFF);
+        int fw = (int) ((bw - 16) * ratio);
+        if (fw > 0) Ui.rrect(g, x + 8, y + 22, Math.max(fw, 6), 6, 3, color);
+        String info = String.format("%.1f HP   %.1f m", hp + t.getAbsorptionAmount(), me.distanceTo(t));
+        Ui.text(g, info, x + 8, y + 31, Ui.DIM);
+        reg(g, Hud.TARGET, x, y, bw, bh);
     }
 
     /** Бинды: клавиши, назначенные на функции (включённые подсвечены). */
-    private static void binds(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int w, int h) {
+    private static void binds(GuiGraphicsExtractor g, Hud hud, int w, int h) {
         List<Module> bound = new ArrayList<>();
         for (Module m : ModuleManager.ALL) {
             if (m.key >= 0) bound.add(m);
         }
-        int bw = 120, bh = Math.max(1, bound.size()) * 10 + 18;
-        int x = w - 124 + hud.offX[Hud.BINDS];
+        int bw = 136, bh = 22 + Math.max(1, bound.size()) * 14 + 4;
+        int x = w - bw - 6 + hud.offX[Hud.BINDS];
         int y = h / 2 - 40 + hud.offY[Hud.BINDS];
-        box(g, x, y, bw, bh);
-        g.text(mc.font, "Binds", x + 4, y + 3, PURPLE, true);
-        int ty = y + 15;
+        card(g, x, y, bw, bh);
+        title(g, "Binds", x, y);
+        int ty = y + 21;
         if (bound.isEmpty()) {
-            g.text(mc.font, "none", x + 4, ty, GRAY, true);
+            Ui.text(g, "none", x + 8, ty, Ui.DIM);
         }
         for (Module m : bound) {
             String k = KeyNames.of(m.key);
-            g.text(mc.font, m.name, x + 4, ty, m.isEnabled() ? 0xFF55FF55 : WHITE, true);
-            g.text(mc.font, k, x + bw - 4 - mc.font.width(k), ty, GRAY, true);
-            ty += 10;
+            int kw = Ui.width(k) + 10;
+            Ui.text(g, m.name, x + 8, ty, m.isEnabled() ? Ui.GREEN : Ui.TEXT);
+            Ui.rrect(g, x + bw - 8 - kw, ty - 2, kw, 13, 4, 0x33FFFFFF);
+            Ui.centered(g, k, x + bw - 8 - kw / 2, ty, Ui.TEXT);
+            ty += 14;
         }
         reg(g, Hud.BINDS, x, y, bw, bh);
     }
@@ -315,14 +316,15 @@ public final class HudRenderer {
     /** Мир: координаты, направление, игроков вокруг. */
     private static void world(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int h) {
         Player p = mc.player;
-        int x = 4 + hud.offX[Hud.WORLD];
-        int y = h - 32 + hud.offY[Hud.WORLD];
-        box(g, x, y, 150, 28);
-        g.text(mc.font, String.format("XYZ: %.0f %.0f %.0f", p.getX(), p.getY(), p.getZ()),
-            x + 4, y + 4, WHITE, true);
-        g.text(mc.font, "Facing: " + p.getDirection().getName() + "  Players: " + mc.level.players().size(),
-            x + 4, y + 16, GRAY, true);
-        reg(g, Hud.WORLD, x, y, 150, 28);
+        int bw = 170, bh = 36;
+        int x = 6 + hud.offX[Hud.WORLD];
+        int y = h - bh - 6 + hud.offY[Hud.WORLD];
+        card(g, x, y, bw, bh);
+        Ui.text(g, String.format("XYZ  %.0f  %.0f  %.0f", p.getX(), p.getY(), p.getZ()),
+            x + 8, y + 6, Ui.TEXT);
+        Ui.text(g, p.getDirection().getName() + "   players " + mc.level.players().size(),
+            x + 8, y + 20, Ui.DIM);
+        reg(g, Hud.WORLD, x, y, bw, bh);
     }
 
     /** Игрок: здоровье, голод, скорость. */
@@ -330,42 +332,46 @@ public final class HudRenderer {
         Player p = mc.player;
         Vec3 v = p.getDeltaMovement();
         double speed = Math.sqrt(v.x * v.x + v.z * v.z) * 20.0;
-        int x = 4 + hud.offX[Hud.PLAYER];
-        int y = h - 64 + hud.offY[Hud.PLAYER];
-        box(g, x, y, 150, 28);
-        g.text(mc.font, String.format("HP %.1f   Food %d", p.getHealth(), p.getFoodData().getFoodLevel()),
-            x + 4, y + 4, WHITE, true);
-        g.text(mc.font, String.format("Speed: %.1f b/s", speed), x + 4, y + 16, GRAY, true);
-        reg(g, Hud.PLAYER, x, y, 150, 28);
+        int bw = 170, bh = 36;
+        int x = 6 + hud.offX[Hud.PLAYER];
+        int y = h - bh * 2 - 12 + hud.offY[Hud.PLAYER];
+        card(g, x, y, bw, bh);
+        Ui.text(g, String.format("HP %.1f    Food %d", p.getHealth(), p.getFoodData().getFoodLevel()),
+            x + 8, y + 6, Ui.TEXT);
+        Ui.text(g, String.format("%.1f blocks/s", speed), x + 8, y + 20, Ui.DIM);
+        reg(g, Hud.PLAYER, x, y, bw, bh);
     }
 
     /** Броня и прочность. */
     private static void armor(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int w, int h) {
         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         String[] names = {"Helmet", "Chest", "Legs", "Boots"};
-        int x = w - 120 + hud.offX[Hud.ARMOR];
-        int y = h - 74 + hud.offY[Hud.ARMOR];
-        box(g, x, y, 116, 48);
-        int ty = y + 4;
+        int bw = 136, bh = 22 + 4 * 13 + 4;
+        int x = w - bw - 6 + hud.offX[Hud.ARMOR];
+        int y = h - bh - 36 + hud.offY[Hud.ARMOR];
+        card(g, x, y, bw, bh);
+        title(g, "Armor", x, y);
+        int ty = y + 21;
         for (int i = 0; i < 4; i++) {
             ItemStack s = mc.player.getItemBySlot(slots[i]);
-            String t;
+            String value;
             int color;
             if (s.isEmpty()) {
-                t = names[i] + ": -";
-                color = 0xFF888888;
+                value = "-";
+                color = Ui.DIM;
             } else if (s.isDamageableItem() && s.getMaxDamage() > 0) {
                 int pct = 100 - s.getDamageValue() * 100 / s.getMaxDamage();
-                t = names[i] + " " + pct + "%";
-                color = pct > 60 ? 0xFF55FF55 : pct > 30 ? 0xFFFFFF55 : 0xFFFF5555;
+                value = pct + "%";
+                color = pct > 60 ? Ui.GREEN : pct > 30 ? Ui.YELLOW : Ui.RED;
             } else {
-                t = names[i] + " ok";
-                color = WHITE;
+                value = "ok";
+                color = Ui.TEXT;
             }
-            g.text(mc.font, t, x + 4, ty, color, true);
-            ty += 11;
+            Ui.text(g, names[i], x + 8, ty, Ui.TEXT);
+            Ui.right(g, value, x + bw - 8, ty, color);
+            ty += 13;
         }
-        reg(g, Hud.ARMOR, x, y, 116, 48);
+        reg(g, Hud.ARMOR, x, y, bw, bh);
     }
 
     /** Количество тотемов бессмертия в инвентаре и второй руке. */
@@ -379,11 +385,13 @@ public final class HudRenderer {
         ItemStack off = mc.player.getOffhandItem();
         if (off.is(Items.TOTEM_OF_UNDYING)) n += off.getCount();
 
-        int x = w - 120 + hud.offX[Hud.TOTEMS];
-        int y = h - 22 + hud.offY[Hud.TOTEMS];
-        box(g, x, y, 116, 14);
-        g.text(mc.font, "Totems: " + n, x + 4, y + 3, n > 0 ? WHITE : 0xFFFF5555, true);
-        reg(g, Hud.TOTEMS, x, y, 116, 14);
+        int bw = 136, bh = 22;
+        int x = w - bw - 6 + hud.offX[Hud.TOTEMS];
+        int y = h - bh - 8 + hud.offY[Hud.TOTEMS];
+        card(g, x, y, bw, bh);
+        Ui.text(g, "Totems", x + 8, y + 6, Ui.TEXT);
+        Ui.right(g, String.valueOf(n), x + bw - 8, y + 6, n > 0 ? Ui.GREEN : Ui.RED);
+        reg(g, Hud.TOTEMS, x, y, bw, bh);
     }
 
     /** Персонал: игроки в режиме наблюдателя из списка игроков. */
@@ -398,18 +406,18 @@ public final class HudRenderer {
         if (names.isEmpty() && !editing) return;
 
         int rows = Math.max(1, names.size());
-        int bw = 130, bh = rows * 10 + 18;
-        int x = 4 + hud.offX[Hud.PERSONAL];
-        int y = 68 + hud.offY[Hud.PERSONAL];
-        box(g, x, y, bw, bh);
-        g.text(mc.font, "Staff (spectators)", x + 4, y + 3, PURPLE, true);
-        int ty = y + 15;
+        int bw = 140, bh = 22 + rows * 12 + 4;
+        int x = 8 + hud.offX[Hud.PERSONAL];
+        int y = 76 + hud.offY[Hud.PERSONAL];
+        card(g, x, y, bw, bh);
+        title(g, "Staff (spectators)", x, y);
+        int ty = y + 21;
         if (names.isEmpty()) {
-            g.text(mc.font, "none", x + 4, ty, GRAY, true);
+            Ui.text(g, "none", x + 8, ty, Ui.DIM);
         }
         for (String n : names) {
-            g.text(mc.font, cut(n, 18), x + 4, ty, WHITE, true);
-            ty += 10;
+            Ui.text(g, cut(n, 18), x + 8, ty, Ui.TEXT);
+            ty += 12;
         }
         reg(g, Hud.PERSONAL, x, y, bw, bh);
     }

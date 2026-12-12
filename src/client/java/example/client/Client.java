@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import example.client.gui.ClickGuiScreen;
 import example.client.gui.FovHud;
 import example.client.gui.HudRenderer;
+import example.client.gui.Ui;
 import example.client.module.Module;
 import example.client.module.ModuleManager;
 import net.fabricmc.api.ClientModInitializer;
@@ -54,11 +55,14 @@ public class Client implements ClientModInitializer {
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("myclient", "modules"), (graphics, tickCounter) -> {
             Minecraft mc = Minecraft.getInstance();
-            int y = 4;
+            int y = 6;
             for (Module m : ModuleManager.ALL) {
                 if (!m.isEnabled()) continue;
-                graphics.text(mc.font, m.name, 4, y, 0xFF55FF55, true);
-                y += 10;
+                int tw = Ui.width(m.name) + 14;
+                Ui.rrect(graphics, 6, y, tw, 14, 5, Ui.HUD_BG);
+                Ui.rrect(graphics, 6, y + 3, 2, 8, 1, Ui.ACCENT);
+                Ui.text(graphics, m.name, 12, y + 2, Ui.TEXT);
+                y += 16;
             }
             FovHud.render(graphics, mc);
             HudRenderer.render(graphics, mc);

@@ -23,14 +23,14 @@ import java.util.List;
  * ПКМ - окно настроек (если они есть).
  */
 public class ClickGuiScreen extends Screen {
-    private static final int COL_W = 150, COL_GAP = 8, ROW = 16;
+    private static final int COL_W = 156, COL_GAP = 8, ROW = 22, ITEM_H = 20;
 
     // Окно настроек KillAura
-    private static final int PW = 210, PH = 122, PAD = 12;
+    private static final int PW = 224, PH = 142, PAD = 14;
     // Окно настроек HUD
-    private static final int HW = 270;
+    private static final int HW = 300;
     // Окно общих настроек
-    private static final int GW = 220;
+    private static final int GW = 232;
 
     private Module binding;
     /** 0 - закрыто, 1 - KillAura, 2 - HUD, 3 - общие настройки модуля cur. */
@@ -40,7 +40,6 @@ public class ClickGuiScreen extends Screen {
     private Module cur;
     private NumSetting dragNum;
 
-    // Раскладка "таблеток" HUD (считается один раз, когда доступен шрифт)
     private int[] chipX, chipY, chipW;
     private int hudH;
     private int editY;
@@ -64,18 +63,18 @@ public class ClickGuiScreen extends Screen {
     private int sx() { return pLeft() + PAD; }
     private int sw() { return PW - 2 * PAD; }
 
-    private int modeY() { return pTop() + 22; }
-    private int rangeSliderY() { return pTop() + 56; }
-    private int fovSliderY() { return pTop() + 84; }
-    private int showY() { return pTop() + 100; }
+    private int modeY() { return pTop() + 30; }
+    private int rangeSliderY() { return pTop() + 70; }
+    private int fovSliderY() { return pTop() + 100; }
+    private int showY() { return pTop() + 118; }
 
     private int hLeft() { return (this.width - HW) / 2; }
     private int hTop() { ensureChips(); return (this.height - hudH) / 2; }
 
     private int gH() {
-        int h = 30;
-        for (Setting s : cur.settings) h += s instanceof NumSetting ? 28 : 18;
-        return h + 6;
+        int h = 38;
+        for (Setting s : cur.settings) h += s instanceof NumSetting ? 36 : 24;
+        return h + 4;
     }
     private int gL() { return (this.width - GW) / 2; }
     private int gT() { return (this.height - gH()) / 2; }
@@ -86,21 +85,17 @@ public class ClickGuiScreen extends Screen {
         chipX = new int[n];
         chipY = new int[n];
         chipW = new int[n];
-        int x = PAD, y = 26, maxX = HW - PAD;
+        int x = PAD, y = 32, maxX = HW - PAD;
         for (int i = 0; i < n; i++) {
-            int cw = this.font.width(Hud.LABELS[i]) + 14;
-            if (x + cw > maxX && x > PAD) { x = PAD; y += 18; }
+            int cw = Ui.width(Hud.LABELS[i]) + 20;
+            if (x + cw > maxX && x > PAD) { x = PAD; y += 22; }
             chipX[i] = x;
             chipY[i] = y;
             chipW[i] = cw;
-            x += cw + 4;
+            x += cw + 6;
         }
-        editY = y + 14 + 8;
-        hudH = editY + 14 + 10;
-    }
-
-    private static String keyName(int key) {
-        return KeyNames.of(key);
+        editY = y + 18 + 12;
+        hudH = editY + 18 + 14;
     }
 
     private static boolean hasSettings(Module m) {
@@ -114,25 +109,28 @@ public class ClickGuiScreen extends Screen {
         super.extractRenderState(g, mx, my, delta);
 
         int gl = gridLeft(), gt = gridTop();
-        g.fill(gl - 6, gt - 22, gl + gridW() + 6, gt + rows() * ROW + 6, 0xAA000000);
-        g.centeredText(this.font, "MyClient  LMB on/off | MMB bind | RMB settings",
-            this.width / 2, gt - 14, 0xFFFFFFFF);
+        Ui.panel(g, gl - 10, gt - 34, gridW() + 20, rows() * ROW + 46, 10, Ui.BG, Ui.BORDER);
+        Ui.text(g, "MyClient", gl, gt - 24, Ui.ACCENT);
+        Ui.right(g, "LMB toggle   MMB bind   RMB settings", gl + gridW(), gt - 24, Ui.DIM);
 
         boolean covered = binding != null || settings != 0;
         List<Module> all = ModuleManager.ALL;
         for (int i = 0; i < all.size(); i++) {
             Module m = all.get(i);
             int x = modX(i), y = modY(i);
-            boolean hover = !covered && mx >= x && mx < x + COL_W && my >= y && my < y + ROW - 2;
-            int bg = m.isEnabled() ? 0xFF2E7D32 : 0xFF3A3A3A;
-            if (hover) bg |= 0x00202020;
-            g.fill(x, y, x + COL_W, y + ROW - 2, bg);
-            g.text(this.font, m.name, x + 4, y + 3, 0xFFFFFFFF, true);
+            boolean hover = !covered && mx >= x && mx < x + COL_W && my >= y && my < y + ITEM_H;
+            int bg = m.isEnabled() ? (hover ? Ui.ACCENT_HOVER : Ui.ACCENT) : (hover ? Ui.ROW_HOVER : Ui.ROW);
+            Ui.rrect(g, x, y, COL_W, ITEM_H, 6, bg);
+            Ui.text(g, m.name, x + 8, y + 5, Ui.TEXT);
             if (hasSettings(m)) {
-                g.text(this.font, "...", x + 8 + this.font.width(m.name), y + 3, 0xFF888888, true);
+                Ui.text(g, "...", x + 12 + Ui.width(m.name), y + 4, m.isEnabled() ? 0xAAFFFFFF : Ui.DIM);
             }
-            String k = keyName(m.key);
-            g.text(this.font, k, x + COL_W - 4 - this.font.width(k), y + 3, 0xFFFFFFAA, true);
+            if (m.key >= 0) {
+                String k = KeyNames.of(m.key);
+                int kw = Ui.width(k) + 10;
+                Ui.rrect(g, x + COL_W - kw - 4, y + 3, kw, ITEM_H - 6, 5, 0x66000000);
+                Ui.centered(g, k, x + COL_W - 4 - kw / 2, y + 5, Ui.TEXT);
+            }
         }
 
         if (settings == 1) drawKillAura(g);
@@ -141,89 +139,65 @@ public class ClickGuiScreen extends Screen {
 
         if (binding != null) {
             int cx = this.width / 2, cy = this.height / 2;
-            g.fill(cx - 110, cy - 34, cx + 110, cy + 34, 0xFF111111);
-            g.outline(cx - 110, cy - 34, 220, 68, 0xFFFFFFFF);
-            g.centeredText(this.font, "Bind: " + binding.name, cx, cy - 26, 0xFFFFFFFF);
-            g.centeredText(this.font, "Press a key", cx, cy - 12, 0xFFFFFFAA);
-            g.centeredText(this.font, "Current: " + keyName(binding.key), cx, cy + 2, 0xFFFFFFFF);
-            g.centeredText(this.font, "Backspace - clear, Esc - cancel", cx, cy + 18, 0xFFAAAAAA);
+            Ui.window(g, cx - 120, cy - 42, 240, 84, "Bind: " + binding.name);
+            Ui.centered(g, "Press a key", cx, cy - 14, Ui.ACCENT);
+            Ui.centered(g, "Current: " + KeyNames.of(binding.key), cx, cy + 2, Ui.TEXT);
+            Ui.centered(g, "Backspace - clear   Esc - cancel", cx, cy + 22, Ui.DIM);
         }
     }
 
     private void drawKillAura(GuiGraphicsExtractor g) {
         KillAura ka = ModuleManager.KILL_AURA;
         int px = pLeft(), py = pTop(), sx = sx(), sw = sw();
+        Ui.window(g, px, py, PW, PH, "KillAura");
 
-        g.fill(px, py, px + PW, py + PH, 0xFF111111);
-        g.outline(px, py, PW, PH, 0xFFFFFFFF);
-        g.centeredText(this.font, "KillAura - settings", this.width / 2, py + 8, 0xFFFFFFFF);
-
-        button(g, sx, modeY(), sw, 14,
+        Ui.button(g, sx, modeY(), sw, 18,
             "Mode: " + (ka.mode == KillAura.Mode.NORMAL ? "NORMAL" : "FOV"), true);
 
-        g.text(this.font, "Range: " + ka.range + " blocks", sx, py + 44, 0xFFFFFFFF, true);
-        slider(g, sx, rangeSliderY(), sw, (ka.range - 1.0) / 6.0, true);
+        Ui.text(g, "Range", sx, py + 54, Ui.TEXT);
+        Ui.right(g, ka.range + " blocks", sx + sw, py + 54, Ui.DIM);
+        Ui.slider(g, sx, rangeSliderY(), sw, (ka.range - 1.0) / 6.0, true);
 
         boolean fovMode = ka.mode == KillAura.Mode.FOV;
-        g.text(this.font, "FOV angle: " + (int) ka.fov + " deg", sx, py + 72,
-            fovMode ? 0xFFFFFFFF : 0xFF888888, true);
-        slider(g, sx, fovSliderY(), sw, (ka.fov - 10.0) / 350.0, fovMode);
+        Ui.text(g, "FOV angle", sx, py + 84, fovMode ? Ui.TEXT : Ui.DIM);
+        Ui.right(g, (int) ka.fov + " deg", sx + sw, py + 84, Ui.DIM);
+        Ui.slider(g, sx, fovSliderY(), sw, (ka.fov - 10.0) / 350.0, fovMode);
 
-        button(g, sx, showY(), sw, 14, "Show FOV: " + (ka.showFov ? "ON" : "OFF"), ka.showFov);
+        Ui.text(g, "Show FOV", sx, showY() + 3, Ui.TEXT);
+        Ui.toggle(g, sx + sw - 22, showY() + 1, ka.showFov);
     }
 
-    /** Окно HUD: "таблетки", фиолетовые = показывается. */
     private void drawHud(GuiGraphicsExtractor g) {
         ensureChips();
         Hud hud = ModuleManager.HUD;
         int px = hLeft(), py = hTop();
-
-        g.fill(px, py, px + HW, py + hudH, 0xFF111111);
-        g.outline(px, py, HW, hudH, 0xFFFFFFFF);
-        g.centeredText(this.font, "HUD - what to show", this.width / 2, py + 8, 0xFFFFFFFF);
+        Ui.window(g, px, py, HW, hudH, "HUD");
 
         for (int i = 0; i < Hud.LABELS.length; i++) {
             int bx = px + chipX[i], by = py + chipY[i], bw = chipW[i];
-            int color = hud.is(i) ? 0xFF8B5CF6 : 0xFF3A3A3A;
-            g.fill(bx + 1, by, bx + bw - 1, by + 14, color);
-            g.fill(bx, by + 1, bx + bw, by + 13, color);
-            g.centeredText(this.font, Hud.LABELS[i], bx + bw / 2, by + 3, 0xFFFFFFFF);
+            Ui.rrect(g, bx, by, bw, 18, 9, hud.is(i) ? Ui.ACCENT : Ui.ROW);
+            Ui.centered(g, Hud.LABELS[i], bx + bw / 2, by + 4, hud.is(i) ? Ui.TEXT : Ui.DIM);
         }
-
-        button(g, px + PAD, py + editY, HW - 2 * PAD, 14, "Edit positions (move panels)", true);
+        Ui.button(g, px + PAD, py + editY, HW - 2 * PAD, 18, "Edit positions (move panels)", false);
     }
 
-    /** Общие настройки модуля: переключатели и слайдеры. */
     private void drawGeneric(GuiGraphicsExtractor g) {
         int px = gL(), py = gT(), sx = px + PAD, sw = GW - 2 * PAD;
-        g.fill(px, py, px + GW, py + gH(), 0xFF111111);
-        g.outline(px, py, GW, gH(), 0xFFFFFFFF);
-        g.centeredText(this.font, cur.name + " - settings", this.width / 2, py + 8, 0xFFFFFFFF);
+        Ui.window(g, px, py, GW, gH(), cur.name);
 
-        int y = py + 24;
+        int y = py + 34;
         for (Setting s : cur.settings) {
             if (s instanceof BoolSetting b) {
-                button(g, sx, y, sw, 14, b.name + ": " + (b.value ? "ON" : "OFF"), b.value);
-                y += 18;
+                Ui.text(g, b.name, sx, y + 3, Ui.TEXT);
+                Ui.toggle(g, sx + sw - 22, y + 1, b.value);
+                y += 24;
             } else if (s instanceof NumSetting n) {
-                g.text(this.font, n.name + ": " + n.text(), sx, y, 0xFFFFFFFF, true);
-                slider(g, sx, y + 12, sw, (n.value - n.min) / (n.max - n.min), true);
-                y += 28;
+                Ui.text(g, n.name, sx, y, Ui.TEXT);
+                Ui.right(g, n.text(), sx + sw, y, Ui.DIM);
+                Ui.slider(g, sx, y + 16, sw, (n.value - n.min) / (n.max - n.min), true);
+                y += 36;
             }
         }
-    }
-
-    private void button(GuiGraphicsExtractor g, int x, int y, int w, int h, String text, boolean active) {
-        g.fill(x, y, x + w, y + h, active ? 0xFF2E7D32 : 0xFF3A3A3A);
-        g.centeredText(this.font, text, x + w / 2, y + 3, 0xFFFFFFFF);
-    }
-
-    private void slider(GuiGraphicsExtractor g, int x, int y, int w, double f, boolean active) {
-        f = Math.max(0.0, Math.min(1.0, f));
-        int kx = x + (int) (w * f);
-        g.fill(x, y + 3, x + w, y + 5, 0xFF555555);
-        g.fill(x, y + 3, kx, y + 5, active ? 0xFF2E7D32 : 0xFF444444);
-        g.fill(kx - 2, y, kx + 2, y + 8, active ? 0xFFFFFFFF : 0xFF888888);
     }
 
     // ---------------- Ввод ----------------
@@ -252,16 +226,16 @@ public class ClickGuiScreen extends Screen {
         KillAura ka = ModuleManager.KILL_AURA;
         int sx = sx(), sw = sw();
 
-        if (in(mx, my, sx, modeY(), sw, 14)) {
+        if (in(mx, my, sx, modeY(), sw, 18)) {
             ka.mode = ka.mode == KillAura.Mode.NORMAL ? KillAura.Mode.FOV : KillAura.Mode.NORMAL;
             ModuleManager.save();
-        } else if (in(mx, my, sx - 3, rangeSliderY() - 3, sw + 6, 14)) {
+        } else if (in(mx, my, sx - 5, rangeSliderY() - 3, sw + 10, 16)) {
             dragging = 1;
             updateSlider(mx);
-        } else if (in(mx, my, sx - 3, fovSliderY() - 3, sw + 6, 14)) {
+        } else if (in(mx, my, sx - 5, fovSliderY() - 3, sw + 10, 16)) {
             dragging = 2;
             updateSlider(mx);
-        } else if (in(mx, my, sx, showY(), sw, 14)) {
+        } else if (in(mx, my, sx, showY(), sw, 16)) {
             ka.showFov = !ka.showFov;
             ModuleManager.save();
         }
@@ -270,13 +244,13 @@ public class ClickGuiScreen extends Screen {
     private void hudClick(double mx, double my) {
         ensureChips();
         int px = hLeft(), py = hTop();
-        if (in(mx, my, px + PAD, py + editY, HW - 2 * PAD, 14)) {
+        if (in(mx, my, px + PAD, py + editY, HW - 2 * PAD, 18)) {
             ModuleManager.save();
             Minecraft.getInstance().gui.setScreen(new HudEditScreen());
             return;
         }
         for (int i = 0; i < Hud.LABELS.length; i++) {
-            if (in(mx, my, px + chipX[i], py + chipY[i], chipW[i], 14)) {
+            if (in(mx, my, px + chipX[i], py + chipY[i], chipW[i], 18)) {
                 ModuleManager.HUD.flip(i);
                 ModuleManager.save();
                 return;
@@ -286,22 +260,22 @@ public class ClickGuiScreen extends Screen {
 
     private void genericClick(double mx, double my) {
         int px = gL(), py = gT(), sx = px + PAD, sw = GW - 2 * PAD;
-        int y = py + 24;
+        int y = py + 34;
         for (Setting s : cur.settings) {
             if (s instanceof BoolSetting b) {
-                if (in(mx, my, sx, y, sw, 14)) {
+                if (in(mx, my, sx, y, sw, 18)) {
                     b.value = !b.value;
                     ModuleManager.save();
                     return;
                 }
-                y += 18;
+                y += 24;
             } else if (s instanceof NumSetting n) {
-                if (in(mx, my, sx - 3, y + 9, sw + 6, 14)) {
+                if (in(mx, my, sx - 5, y + 13, sw + 10, 16)) {
                     dragNum = n;
                     updateNum(mx);
                     return;
                 }
-                y += 28;
+                y += 36;
             }
         }
     }
@@ -338,7 +312,7 @@ public class ClickGuiScreen extends Screen {
         List<Module> all = ModuleManager.ALL;
         for (int i = 0; i < all.size(); i++) {
             Module m = all.get(i);
-            if (in(mx, my, modX(i), modY(i), COL_W, ROW - 2)) {
+            if (in(mx, my, modX(i), modY(i), COL_W, ITEM_H)) {
                 if (btn == InputConstants.MOUSE_BUTTON_LEFT) {
                     m.toggle();
                 } else if (btn == InputConstants.MOUSE_BUTTON_MIDDLE) {

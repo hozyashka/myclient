@@ -27,9 +27,10 @@ public class HudEditScreen extends Screen {
             HudRenderer.dragTo(mx, my, this.width, this.height);
             if (Math.abs(mx - pickX) + Math.abs(my - pickY) > 4) moved = true;
         }
-        g.centeredText(this.font,
-            "Click a panel to pick it up, click again to drop (or hold and drag). Esc - done",
-            this.width / 2, 40, 0xFFFFFFFF);
+        String hint = "Click a panel to pick it up, click again to drop (or hold and drag). Esc - done";
+        int tw = Ui.width(hint) + 24;
+        Ui.rrect(g, (this.width - tw) / 2, 38, tw, 20, 10, 0xCC101018);
+        Ui.centered(g, hint, this.width / 2, 43, Ui.TEXT);
     }
 
     @Override
