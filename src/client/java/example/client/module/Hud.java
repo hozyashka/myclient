@@ -2,22 +2,26 @@ package example.client.module;
 
 import java.util.Arrays;
 
-/** HUD: набор информационных панелей. Что показывать, выбирается в настройках (ПКМ). */
+/** HUD: набор информационных панелей. Что показывать и где - настраивается пользователем. */
 public class Hud extends Module {
-    public static final int EFFECTS = 0, KEYS = 1, TARGET = 2, ITEMS = 3, ISLAND = 4,
+    public static final int EFFECTS = 0, KEYS = 1, TARGET = 2, BINDS = 3, ISLAND = 4,
         WORLD = 5, PLAYER = 6, ARMOR = 7, TOTEMS = 8, PERSONAL = 9;
 
     public static final String[] LABELS = {
-        "Эффекты", "Клавиши", "Цель", "Бинд предметов", "Динамический остров",
+        "Эффекты", "Клавиши", "Цель", "Бинды", "Динамический остров",
         "Мир", "Игрок", "Броня", "Счетчик тотемов", "Персонал"
     };
     /** Ключи для сохранения в конфиге. */
     public static final String[] IDS = {
-        "effects", "keys", "target", "items", "island",
+        "effects", "keys", "target", "binds", "island",
         "world", "player", "armor", "totems", "personal"
     };
+    public static final int COUNT = LABELS.length;
 
-    private final boolean[] on = new boolean[LABELS.length];
+    private final boolean[] on = new boolean[COUNT];
+    /** Смещение каждой панели от её стандартного места (перетаскивается мышью при открытом чате). */
+    public final int[] offX = new int[COUNT];
+    public final int[] offY = new int[COUNT];
 
     public Hud() {
         super("HUD");

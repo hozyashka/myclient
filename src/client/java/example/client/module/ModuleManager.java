@@ -56,8 +56,20 @@ public class ModuleManager {
 
             if (root.has("hud") && root.get("hud").isJsonObject()) {
                 JsonObject h = root.getAsJsonObject("hud");
-                for (int i = 0; i < Hud.IDS.length; i++) {
-                    if (h.has(Hud.IDS[i])) HUD.set(i, h.get(Hud.IDS[i]).getAsBoolean());
+                for (int i = 0; i < Hud.COUNT; i++) {
+                    if (h.has(Hud.IDS[i]) && h.get(Hud.IDS[i]).isJsonPrimitive()) {
+                        HUD.set(i, h.get(Hud.IDS[i]).getAsBoolean());
+                    }
+                }
+                if (h.has("offsets") && h.get("offsets").isJsonObject()) {
+                    JsonObject off = h.getAsJsonObject("offsets");
+                    for (int i = 0; i < Hud.COUNT; i++) {
+                        if (off.has(Hud.IDS[i]) && off.get(Hud.IDS[i]).isJsonObject()) {
+                            JsonObject o = off.getAsJsonObject(Hud.IDS[i]);
+                            if (o.has("x")) HUD.offX[i] = o.get("x").getAsInt();
+                            if (o.has("y")) HUD.offY[i] = o.get("y").getAsInt();
+                        }
+                    }
                 }
             }
         } catch (Exception ignored) {}
@@ -79,7 +91,15 @@ public class ModuleManager {
             root.add("killaura", k);
 
             JsonObject h = new JsonObject();
-            for (int i = 0; i < Hud.IDS.length; i++) h.addProperty(Hud.IDS[i], HUD.is(i));
+            JsonObject off = new JsonObject();
+            for (int i = 0; i < Hud.COUNT; i++) {
+                h.addProperty(Hud.IDS[i], HUD.is(i));
+                JsonObject o = new JsonObject();
+                o.addProperty("x", HUD.offX[i]);
+                o.addProperty("y", HUD.offY[i]);
+                off.add(Hud.IDS[i], o);
+            }
+            h.add("offsets", off);
             root.add("hud", h);
 
             Files.writeString(file(), GSON.toJson(root));

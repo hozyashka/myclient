@@ -74,8 +74,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     private static String keyName(int key) {
-        if (key < 0) return "NONE";
-        return "KEY " + key;
+        return KeyNames.of(key);
     }
 
     // ---------------- Отрисовка ----------------
@@ -97,7 +96,7 @@ public class ClickGuiScreen extends Screen {
             if (hover) bg |= 0x00202020;
             g.fill(x, y, x + W, y + ROW - 2, bg);
             g.text(this.font, m.name, x + 4, y + 3, 0xFFFFFFFF, true);
-            String k = "[" + keyName(m.key) + "]";
+            String k = keyName(m.key);
             g.text(this.font, k, x + W - 4 - this.font.width(k), y + 3, 0xFFFFFFAA, true);
             y += ROW;
         }
