@@ -15,8 +15,10 @@ public class ModuleManager {
     public static final NameTags NAME_TAGS = new NameTags();
     public static final AutoSwap AUTO_SWAP = new AutoSwap();
     public static final KillAura KILL_AURA = new KillAura(AUTO_SWAP);
+    public static final TriggerBot TRIGGER_BOT = new TriggerBot(AUTO_SWAP);
 
-    public static final List<Module> ALL = List.of(ESP, NAME_TAGS, KILL_AURA, AUTO_SWAP);
+    public static final List<Module> ALL =
+        List.of(ESP, NAME_TAGS, KILL_AURA, TRIGGER_BOT, AUTO_SWAP);
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
