@@ -9,10 +9,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Бьёт ближайшего игрока только критами, ровно один удар за прыжок.
- * Режимы: NORMAL (вокруг игрока) и FOV (только в выбранном секторе
- * перед камерой). Поворот отправляется на сервер отдельным пакетом,
- * голова и тело модели визуально поворачиваются к цели, камера не двигается.
+ * Бьёт игроков только критами, ровно один удар за прыжок.
+ * NORMAL: ближайший игрок вокруг, плавный поворот головы к цели.
+ * FOV: бьёт тех, кто попал в круг вокруг прицела, вообще без поворотов
+ * (ни на сервер, ни визуально).
  */
 public class KillAura extends Module {
     public enum Mode { NORMAL, FOV }
@@ -21,15 +21,15 @@ public class KillAura extends Module {
     public Mode mode = Mode.NORMAL;
     /** Дальность битья, блоки: 1..7. */
     public double range = 3.5;
-    /** Угол сектора в режиме FOV, градусы: 10..360. */
+    /** Угол конуса в режиме FOV, градусы: 10..360. */
     public float fov = 90f;
-    /** Показывать ли сектор FOV на экране. */
+    /** Показывать ли круг FOV вокруг прицела. */
     public boolean showFov = true;
 
-    /** Максимальный поворот за тик, градусы. */
+    /** Максимальный поворот за тик, градусы (режим NORMAL). */
     public float maxYawStep = 25f;
     public float maxPitchStep = 15f;
-    /** Допустимая ошибка наведения перед ударом, градусы. */
+    /** Допустимая ошибка наведения перед ударом, градусы (режим NORMAL). */
     public float aimTolerance = 8f;
 
     private final AutoSwap autoSwap;
@@ -65,19 +65,36 @@ public class KillAura extends Module {
             return;
         }
 
+        if (mode == Mode.NORMAL) {
+            if (!aimAt(mc, me, target)) return;
+        } else {
+            // FOV: никаких поворотов
+            stopRotating(mc);
+        }
+
+        if (me.getAttackStrengthScale(0f) < 0.95f) return;
+        if (hitThisJump || !canCrit(me)) return;
+
+        if (autoSwap.isEnabled()) autoSwap.swapToBest(mc);
+        mc.gameMode.attack(me, target);
+        me.swing(InteractionHand.MAIN_HAND,
+            me.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), true);
+        hitThisJump = true;
+    }
+
+    /** Плавно наводится на цель. Возвращает true, когда прицел почти совпал. */
+    private boolean aimAt(Minecraft mc, LocalPlayer me, Player target) {
         if (!rotating) {
             sentYaw = me.getYRot();
             sentPitch = me.getXRot();
             rotating = true;
         }
 
-        // Желаемый угол на цель
         Vec3 diff = target.getEyePosition().subtract(me.getEyePosition());
         double flat = Math.sqrt(diff.x * diff.x + diff.z * diff.z);
         float wantYaw = (float) (Math.toDegrees(Math.atan2(diff.z, diff.x)) - 90.0);
         float wantPitch = (float) -Math.toDegrees(Math.atan2(diff.y, flat));
 
-        // Плавное приближение: часть расстояния за тик, но не больше лимита
         float dYaw = Mth.wrapDegrees(wantYaw - sentYaw);
         float dPitch = wantPitch - sentPitch;
         sentYaw += Mth.clamp(dYaw * 0.6f, -maxYawStep, maxYawStep);
@@ -87,17 +104,8 @@ public class KillAura extends Module {
         sendRotation(mc, sentYaw, sentPitch);
         applyVisual(me, sentYaw);
 
-        boolean aimed = Math.abs(Mth.wrapDegrees(wantYaw - sentYaw)) < aimTolerance
+        return Math.abs(Mth.wrapDegrees(wantYaw - sentYaw)) < aimTolerance
                 && Math.abs(wantPitch - sentPitch) < aimTolerance;
-        if (!aimed) return;
-        if (me.getAttackStrengthScale(0f) < 0.95f) return;
-        if (hitThisJump || !canCrit(me)) return;
-
-        if (autoSwap.isEnabled()) autoSwap.swapToBest(mc);
-        mc.gameMode.attack(me, target);
-        me.swing(InteractionHand.MAIN_HAND,
-            me.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), true);
-        hitThisJump = true;
     }
 
     /** Условия критического удара в ванильной игре. */
@@ -125,14 +133,13 @@ public class KillAura extends Module {
         return target;
     }
 
-        /** Цель внутри конуса вокруг прицела (угол между взглядом и направлением на цель)? */
+    /** Цель внутри конуса вокруг прицела (угол между взглядом и направлением на цель)? */
     private boolean inFov(LocalPlayer me, Player p) {
         Vec3 center = p.position().add(0.0, p.getBbHeight() / 2.0, 0.0);
         Vec3 dir = center.subtract(me.getEyePosition()).normalize();
         double dot = Math.max(-1.0, Math.min(1.0, me.getLookAngle().dot(dir)));
         return Math.toDegrees(Math.acos(dot)) <= fov / 2.0;
     }
-
 
     /** Поворачивает голову и тело модели игрока, не трогая камеру. */
     private void applyVisual(LocalPlayer p, float yaw) {
