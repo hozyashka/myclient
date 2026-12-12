@@ -11,15 +11,32 @@ import java.nio.file.Path;
 import java.util.List;
 
 public class ModuleManager {
-    public static final Esp ESP = new Esp();
-    public static final NameTags NAME_TAGS = new NameTags();
+    // Бой
     public static final AutoSwap AUTO_SWAP = new AutoSwap();
     public static final KillAura KILL_AURA = new KillAura(AUTO_SWAP);
     public static final TriggerBot TRIGGER_BOT = new TriggerBot(AUTO_SWAP);
+    // Рендер
+    public static final Esp ESP = new Esp();
+    public static final MobEsp MOB_ESP = new MobEsp();
+    public static final ItemEsp ITEM_ESP = new ItemEsp();
+    public static final NameTags NAME_TAGS = new NameTags();
+    public static final Fullbright FULLBRIGHT = new Fullbright();
+    public static final Zoom ZOOM = new Zoom();
     public static final Hud HUD = new Hud();
+    // Движение
+    public static final Sprint SPRINT = new Sprint();
+    public static final AutoWalk AUTO_WALK = new AutoWalk();
+    public static final Fly FLY = new Fly();
+    public static final Speed SPEED = new Speed();
+    public static final Glide GLIDE = new Glide();
+    // Разное
+    public static final AutoRespawn AUTO_RESPAWN = new AutoRespawn();
 
-    public static final List<Module> ALL =
-        List.of(ESP, NAME_TAGS, KILL_AURA, TRIGGER_BOT, HUD, AUTO_SWAP);
+    public static final List<Module> ALL = List.of(
+        KILL_AURA, TRIGGER_BOT, AUTO_SWAP,
+        ESP, MOB_ESP, ITEM_ESP, NAME_TAGS, FULLBRIGHT, ZOOM, HUD,
+        SPRINT, AUTO_WALK, FLY, SPEED, GLIDE,
+        AUTO_RESPAWN);
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -72,6 +89,20 @@ public class ModuleManager {
                     }
                 }
             }
+
+            // Настройки остальных модулей
+            if (root.has("settings") && root.get("settings").isJsonObject()) {
+                JsonObject all = root.getAsJsonObject("settings");
+                for (Module m : ALL) {
+                    if (m.settings.isEmpty() || !all.has(m.name) || !all.get(m.name).isJsonObject()) continue;
+                    JsonObject o = all.getAsJsonObject(m.name);
+                    for (Setting s : m.settings) {
+                        if (!o.has(s.name) || !o.get(s.name).isJsonPrimitive()) continue;
+                        if (s instanceof BoolSetting b) b.value = o.get(s.name).getAsBoolean();
+                        else if (s instanceof NumSetting n) n.set(o.get(s.name).getAsDouble());
+                    }
+                }
+            }
         } catch (Exception ignored) {}
     }
 
@@ -101,6 +132,18 @@ public class ModuleManager {
             }
             h.add("offsets", off);
             root.add("hud", h);
+
+            JsonObject all = new JsonObject();
+            for (Module m : ALL) {
+                if (m.settings.isEmpty()) continue;
+                JsonObject o = new JsonObject();
+                for (Setting s : m.settings) {
+                    if (s instanceof BoolSetting b) o.addProperty(s.name, b.value);
+                    else if (s instanceof NumSetting n) o.addProperty(s.name, n.value);
+                }
+                all.add(m.name, o);
+            }
+            root.add("settings", all);
 
             Files.writeString(file(), GSON.toJson(root));
         } catch (IOException ignored) {}

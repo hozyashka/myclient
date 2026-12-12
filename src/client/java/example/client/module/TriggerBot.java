@@ -8,7 +8,8 @@ import net.minecraft.world.phys.EntityHitResult;
 
 /**
  * Бьёт игрока, на которого наведён прицел. Как и KillAura: только критами
- * и ровно один удар за прыжок.
+ * и ровно один удар за прыжок. Не бьёт, пока вы едите, блокируете щитом
+ * или натягиваете лук, и не трогает наблюдателей.
  */
 public class TriggerBot extends Module {
     private final AutoSwap autoSwap;
@@ -27,8 +28,13 @@ public class TriggerBot extends Module {
         // Приземлились: в следующем прыжке снова можно ударить один раз
         if (me.onGround()) hitThisJump = false;
 
+        // Заняты использованием предмета (еда, щит, лук)
+        if (me.isUsingItem()) return;
+
         if (!(mc.hitResult instanceof EntityHitResult hit)) return;
-        if (!(hit.getEntity() instanceof Player target) || !target.isAlive()) return;
+        if (!(hit.getEntity() instanceof Player target)) return;
+        if (!target.isAlive() || target.isSpectator()) return;
+
         if (me.getAttackStrengthScale(0f) < 0.95f) return;
         if (hitThisJump || !canCrit(me)) return;
 

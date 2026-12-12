@@ -48,7 +48,7 @@ public class Client implements ClientModInitializer {
             for (Module m : ModuleManager.ALL) {
                 boolean pressed = pressedNow(m, m.key);
                 if (inGame && pressed) m.toggle();
-                if (mc.player != null && m.isEnabled()) m.onTick(mc);
+                if (m.isEnabled() && mc.player != null && (inGame || m.tickInScreens())) m.onTick(mc);
             }
         });
 
