@@ -132,7 +132,7 @@ public class KillAura extends Module {
         double dot = Math.max(-1.0, Math.min(1.0, me.getLookAngle().dot(dir)));
         return Math.toDegrees(Math.acos(dot)) <= fov / 2.0;
     }
-    }
+
 
     /** Поворачивает голову и тело модели игрока, не трогая камеру. */
     private void applyVisual(LocalPlayer p, float yaw) {
