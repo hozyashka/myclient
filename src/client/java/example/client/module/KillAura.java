@@ -125,12 +125,13 @@ public class KillAura extends Module {
         return target;
     }
 
-    /** Цель в секторе перед камерой (по горизонтали)? */
+        /** Цель внутри конуса вокруг прицела (угол между взглядом и направлением на цель)? */
     private boolean inFov(LocalPlayer me, Player p) {
-        double dx = p.getX() - me.getX();
-        double dz = p.getZ() - me.getZ();
-        float yawTo = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-        return Math.abs(Mth.wrapDegrees(yawTo - me.getYRot())) <= fov / 2f;
+        Vec3 center = p.position().add(0.0, p.getBbHeight() / 2.0, 0.0);
+        Vec3 dir = center.subtract(me.getEyePosition()).normalize();
+        double dot = Math.max(-1.0, Math.min(1.0, me.getLookAngle().dot(dir)));
+        return Math.toDegrees(Math.acos(dot)) <= fov / 2.0;
+    }
     }
 
     /** Поворачивает голову и тело модели игрока, не трогая камеру. */
