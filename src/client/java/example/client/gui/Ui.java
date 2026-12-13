@@ -10,9 +10,9 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Единый стиль меню и HUD: палитра, современный шрифт (Inter из ресурсов мода)
- * и скруглённые фигуры. Всё рисуется в разрешении экрана (а не в крупных
- * "пикселях" интерфейса), поэтому края и текст получаются гладкими.
- * Координаты и размеры везде задаются в единицах интерфейса.
+ * и скруглённые фигуры. Всё рисуется в разрешении экрана, поэтому края и текст
+ * гладкие. Координаты и размеры задаются в единицах интерфейса; дополнительно
+ * действует пользовательский множитель (размер HUD).
  */
 public final class Ui {
     private Ui() {}
@@ -26,16 +26,25 @@ public final class Ui {
     public static final int BORDER = 0xFF2E2E40;
     public static final int TRACK = 0xFF2A2A3A;
     public static final int HUD_BG = 0xB8101018;
+    public static final int GLASS = 0xB00C0D12;
+    public static final int GLASS_EDGE = 0x2EFFFFFF;
     public static final int TEXT = 0xFFF2F2F8;
     public static final int DIM = 0xFF8E8EA8;
     public static final int GREEN = 0xFF4ADE80;
     public static final int YELLOW = 0xFFFACC15;
     public static final int RED = 0xFFF87171;
 
-    /** Подстройка шрифта по вертикали в единицах интерфейса (если текст стоит выше или ниже). */
-    public static final int DY = 0;
+    /** Дополнительная подстройка текста по вертикали в единицах интерфейса. */
+    public static final double DY = 0.0;
 
-    private static final Style[] STYLES = new Style[7];
+    private static final Style[] STYLES = new Style[13];
+
+    /** Размер HUD: пока не 1.0, все размеры и координаты умножаются на него. */
+    private static double userK = 1.0;
+
+    public static void setUserScale(double k) { userK = Math.max(0.3, Math.min(4.0, k)); }
+
+    // ---------------- Масштаб ----------------
 
     /** Масштаб интерфейса: сколько пикселей экрана в одной единице. */
     public static int scale() {
@@ -46,12 +55,22 @@ public final class Ui {
         return Math.max(1, Math.min(6, (int) Math.round(s)));
     }
 
-    private static Style style(int s) {
-        if (STYLES[s] == null) {
-            STYLES[s] = Style.EMPTY.withFont(
-                new FontDescription.Resource(Identifier.fromNamespaceAndPath("myclient", "ui" + s)));
+    /** Масштаб шрифта: пикселей экрана на единицу с учётом размера HUD. */
+    private static int fontScale() {
+        return Math.max(1, Math.min(12, (int) Math.round(scale() * userK)));
+    }
+
+    /** Единицы интерфейса -> пиксели экрана. */
+    private static int d(double v) {
+        return (int) Math.round(v * userK * scale());
+    }
+
+    private static Style style(int fs) {
+        if (STYLES[fs] == null) {
+            STYLES[fs] = Style.EMPTY.withFont(
+                new FontDescription.Resource(Identifier.fromNamespaceAndPath("myclient", "ui" + fs)));
         }
-        return STYLES[s];
+        return STYLES[fs];
     }
 
     public static int alpha(int color, double f) {
@@ -64,18 +83,23 @@ public final class Ui {
     public static Font font() { return Minecraft.getInstance().font; }
 
     public static int width(String s) {
-        int sc = scale();
-        Component c = Component.literal(s).withStyle(style(sc));
-        return (int) Math.ceil(font().width(c) / (double) sc);
+        int fs = fontScale();
+        Component c = Component.literal(s).withStyle(style(fs));
+        return (int) Math.ceil(font().width(c) / (userK * scale()));
     }
 
+    /** y - верх строки высотой 9 единиц; текст центрируется внутри неё. */
     public static void text(GuiGraphicsExtractor g, String s, int x, int y, int color) {
         int sc = scale();
-        Component c = Component.literal(s).withStyle(style(sc));
+        int fs = fontScale();
+        Component c = Component.literal(s).withStyle(style(fs));
+        // Игра ставит базовую линию шрифта на 7 пикселей ниже верха строки. При размере
+        // шрифта 11*fs базовая линия должна быть на 8,5*fs ниже верха, отсюда поправка.
+        int py = d(y + DY) + (int) Math.round(8.5 * fs - 7.0);
         var m = g.pose();
         m.pushMatrix();
         m.scale(1f / sc, 1f / sc);
-        g.text(font(), c, x * sc, (y + DY) * sc, color, false);
+        g.text(font(), c, d(x), py, color, false);
         m.popMatrix();
     }
 
@@ -91,12 +115,13 @@ public final class Ui {
 
     /** Скруглённый прямоугольник: рисуется в пикселях экрана со сглаженными краями. */
     public static void rrect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
-        if (w <= 0 || h <= 0) return;
+        int x0 = d(x), y0 = d(y), x1 = d(x + w), y1 = d(y + h);
+        if (x1 <= x0 || y1 <= y0) return;
         int s = scale();
         var m = g.pose();
         m.pushMatrix();
         m.scale(1f / s, 1f / s);
-        rrectRaw(g, x * s, y * s, w * s, h * s, r * s, color);
+        rrectRaw(g, x0, y0, x1 - x0, y1 - y0, d(r), color);
         m.popMatrix();
     }
 
@@ -132,10 +157,11 @@ public final class Ui {
     /** Кольцо радиуса r и толщины t (единицы интерфейса) с центром в (cx, cy). */
     public static void ring(GuiGraphicsExtractor g, double cx, double cy, double r, double t, int color) {
         int s = scale();
+        double f = userK * s;
         var m = g.pose();
         m.pushMatrix();
         m.scale(1f / s, 1f / s);
-        double big = r * s, small = Math.max(0.0, (r - t) * s), x0 = cx * s, y0 = cy * s;
+        double big = r * f, small = Math.max(0.0, (r - t) * f), x0 = cx * f, y0 = cy * f;
         int top = (int) Math.floor(y0 - big), bottom = (int) Math.ceil(y0 + big);
         for (int py = top; py <= bottom; py++) {
             double dy = py + 0.5 - y0;
@@ -164,10 +190,11 @@ public final class Ui {
             return;
         }
         int s = scale();
+        double f = userK * s;
         var m = g.pose();
         m.pushMatrix();
         m.scale(1f / s, 1f / s);
-        double big = r * s, small = Math.max(0.0, (r - t) * s), x0 = cx * s, y0 = cy * s;
+        double big = r * f, small = Math.max(0.0, (r - t) * f), x0 = cx * f, y0 = cy * f;
         double limit = frac * 2.0 * Math.PI;
         int top = (int) Math.floor(y0 - big), bottom = (int) Math.ceil(y0 + big);
         int left = (int) Math.floor(x0 - big), rightEdge = (int) Math.ceil(x0 + big);

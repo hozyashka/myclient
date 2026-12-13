@@ -45,6 +45,8 @@ public class ClickGuiScreen extends Screen {
     private int[] chipX, chipY, chipW;
     private int hudH;
     private int editY;
+    private int sizeY;
+    private boolean dragHud;
 
     public ClickGuiScreen() { super(Component.literal("MyClient")); }
 
@@ -99,7 +101,8 @@ public class ClickGuiScreen extends Screen {
             x += cw + 6;
         }
         editY = y + 18 + 12;
-        hudH = editY + 18 + 14;
+        sizeY = editY + 18 + 12;
+        hudH = sizeY + 34 + 8;
     }
 
     private static boolean hasSettings(Module m) {
@@ -208,6 +211,17 @@ public class ClickGuiScreen extends Screen {
             Ui.centered(g, Hud.LABELS[i], bx + bw / 2, by + 4, hud.is(i) ? Ui.TEXT : Ui.DIM);
         }
         Ui.button(g, px + PAD, py + editY, HW - 2 * PAD, 18, "Edit positions (move panels)", false);
+
+        NumSetting sz = ModuleManager.HUD.scale;
+        Ui.text(g, "Size", px + PAD, py + sizeY, Ui.TEXT);
+        Ui.right(g, String.format("%.2fx", sz.value), px + HW - PAD, py + sizeY, Ui.DIM);
+        Ui.slider(g, px + PAD, py + sizeY + 16, HW - 2 * PAD, (sz.value - sz.min) / (sz.max - sz.min), true);
+    }
+
+    private void updateHudScale(double mx) {
+        NumSetting sz = ModuleManager.HUD.scale;
+        double f = Math.max(0.0, Math.min(1.0, (mx - (hLeft() + PAD)) / (HW - 2 * PAD)));
+        sz.set(sz.min + f * (sz.max - sz.min));
     }
 
     private void drawGeneric(GuiGraphicsExtractor g) {
@@ -276,6 +290,11 @@ public class ClickGuiScreen extends Screen {
         if (in(mx, my, px + PAD, py + editY, HW - 2 * PAD, 18)) {
             ModuleManager.save();
             Minecraft.getInstance().gui.setScreen(new HudEditScreen());
+            return;
+        }
+        if (in(mx, my, px + PAD - 5, py + sizeY + 13, HW - 2 * PAD + 10, 16)) {
+            dragHud = true;
+            updateHudScale(mx);
             return;
         }
         for (int i = 0; i < Hud.LABELS.length; i++) {
@@ -376,6 +395,10 @@ public class ClickGuiScreen extends Screen {
     // Без @Override: если сигнатура в 26.3 другая, сборка не сломается,
     // просто слайдер будет задаваться кликом, а не перетаскиванием.
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragHud) {
+            updateHudScale(event.x());
+            return true;
+        }
         if (dragging != 0) {
             updateSlider(event.x());
             return true;
@@ -388,9 +411,10 @@ public class ClickGuiScreen extends Screen {
     }
 
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (dragging != 0 || dragNum != null) {
+        if (dragging != 0 || dragNum != null || dragHud) {
             dragging = 0;
             dragNum = null;
+            dragHud = false;
             ModuleManager.save();
             return true;
         }

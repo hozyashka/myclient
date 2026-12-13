@@ -2,6 +2,7 @@ package example.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import example.client.gui.ClickGuiScreen;
+import example.client.gui.HudEditScreen;
 import example.client.gui.FovHud;
 import example.client.gui.HudRenderer;
 import example.client.gui.Ui;
@@ -21,6 +22,7 @@ import java.util.Map;
 public class Client implements ClientModInitializer {
     private final Map<Object, Boolean> wasDown = new HashMap<>();
     private KeyMapping openGui;
+    private KeyMapping hudEdit;
 
     private boolean pressedNow(Object id, int key) {
         if (key < 0) return false;
@@ -38,12 +40,17 @@ public class Client implements ClientModInitializer {
             Identifier.fromNamespaceAndPath("myclient", "main"));
         openGui = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.myclient.gui", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
+        hudEdit = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.myclient.hudedit", InputConstants.Type.KEYBOARD, InputConstants.KEY_RCONTROL, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean inGame = mc.gui.screen() == null && mc.player != null;
 
             while (openGui.consumeClick()) {
                 if (inGame) mc.gui.setScreen(new ClickGuiScreen());
+            }
+            while (hudEdit.consumeClick()) {
+                if (inGame) mc.gui.setScreen(new HudEditScreen());
             }
 
             for (Module m : ModuleManager.ALL) {
