@@ -64,7 +64,7 @@ public class Client implements ClientModInitializer {
             Minecraft mc = Minecraft.getInstance();
             int y = 6;
             for (Module m : ModuleManager.ALL) {
-                if (!m.isEnabled()) continue;
+                if (!m.isEnabled() || ModuleManager.HUD.isEnabled()) continue;
                 int tw = Ui.width(m.name) + 14;
                 Ui.rrect(graphics, 6, y, tw, 14, 5, Ui.HUD_BG);
                 Ui.rrect(graphics, 6, y + 3, 2, 8, 1, Ui.ACCENT);

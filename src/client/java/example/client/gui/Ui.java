@@ -37,7 +37,7 @@ public final class Ui {
     /** Дополнительная подстройка текста по вертикали в единицах интерфейса. */
     public static final double DY = 0.0;
 
-    private static final Style[] STYLES = new Style[13];
+    private static final Style[] STYLES = new Style[97];
 
     /** Размер HUD: пока не 1.0, все размеры и координаты умножаются на него. */
     private static double userK = 1.0;
@@ -55,9 +55,9 @@ public final class Ui {
         return Math.max(1, Math.min(6, (int) Math.round(s)));
     }
 
-    /** Масштаб шрифта: пикселей экрана на единицу с учётом размера HUD. */
+    /** Размер шрифта в пикселях экрана (шрифты ui6..ui96): 11 единиц с учётом масштабов. */
     private static int fontScale() {
-        return Math.max(1, Math.min(12, (int) Math.round(scale() * userK)));
+        return Math.max(6, Math.min(96, (int) Math.round(11.0 * userK * scale())));
     }
 
     /** Единицы интерфейса -> пиксели экрана. */
@@ -95,7 +95,7 @@ public final class Ui {
         Component c = Component.literal(s).withStyle(style(fs));
         // Игра ставит базовую линию шрифта на 7 пикселей ниже верха строки. При размере
         // шрифта 11*fs базовая линия должна быть на 8,5*fs ниже верха, отсюда поправка.
-        int py = d(y + DY) + (int) Math.round(8.5 * fs - 7.0);
+        int py = d(y + DY) + (int) Math.round(8.5 * fs / 11.0 - 7.0);
         var m = g.pose();
         m.pushMatrix();
         m.scale(1f / sc, 1f / sc);
@@ -207,6 +207,31 @@ public final class Ui {
                 double ang = Math.atan2(dx, -dy);
                 if (ang < 0) ang += 2.0 * Math.PI;
                 if (ang <= limit) g.fill(px, py, px + 1, py + 1, color);
+            }
+        }
+        m.popMatrix();
+    }
+
+    /** Пиксельная иконка: строки из '#' (закрашено) и '.' (пусто); pu - размер "пикселя" в единицах. */
+    public static void icon(GuiGraphicsExtractor g, String[] rows, int x, int y, double pu, int color) {
+        int s = scale();
+        var m = g.pose();
+        m.pushMatrix();
+        m.scale(1f / s, 1f / s);
+        for (int r = 0; r < rows.length; r++) {
+            String row = rows[r];
+            int c = 0;
+            while (c < row.length()) {
+                if (row.charAt(c) != '#') {
+                    c++;
+                    continue;
+                }
+                int c2 = c;
+                while (c2 < row.length() && row.charAt(c2) == '#') c2++;
+                int x0 = d(x + c * pu), x1 = d(x + c2 * pu);
+                int y0 = d(y + r * pu), y1 = d(y + (r + 1) * pu);
+                if (x1 > x0 && y1 > y0) g.fill(x0, y0, x1, y1, color);
+                c = c2;
             }
         }
         m.popMatrix();

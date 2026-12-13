@@ -25,15 +25,29 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * HUD в стиле "стекло": тёмные полупрозрачные карточки с тонкой кромкой,
- * акцентные метки, кольца и тонкие индикаторы. Размер всего HUD задаётся
- * настройкой Size, позиции панелей перетаскиваются в чате (T) или в редакторе.
- * Все координаты ниже - в единицах HUD (экран делится на размер HUD).
+ * HUD по образцу современных клиентов: мелкий аккуратный текст, почти прозрачные
+ * тёмные карточки с едва заметной кромкой, тонкие индикаторы, кольца-таймеры и
+ * пиксельные иконки. Базовый масштаб BASE делает его мельче интерфейса меню;
+ * настройка Size в меню HUD умножает его. Позиции панелей перетаскиваются
+ * в чате (T), клавишей редактора HUD (Right Ctrl) или кнопкой Edit positions.
+ * Координаты ниже - в единицах HUD (экран делится на итоговый масштаб).
  */
 public final class HudRenderer {
     private HudRenderer() {}
 
     private static final int N = Hud.COUNT;
+    /** Базовый масштаб HUD относительно меню (при Size = 1.0). */
+    private static final double BASE = 0.62;
+
+    // Цвета HUD
+    private static final int CARD = 0x8C0B0C10;
+    private static final int EDGE = 0x26FFFFFF;
+    private static final int WHITE = 0xFFEDEDF0;
+    private static final int GREY = 0xFF9C9CA8;
+    private static final int DOT = 0xFFFF5D6C;
+    private static final int PINK = 0xFFFF7EB6;
+    private static final int HP_RED = 0xFFE5484D;
+    private static final int FOOD_ORANGE = 0xFFF59E0B;
 
     // Уведомления под островом
     private record Toast(String name, boolean on, long time) {}
@@ -44,7 +58,7 @@ public final class HudRenderer {
     private static int frames, fps;
     private static long lastFps = System.currentTimeMillis();
 
-    // Максимальная длительность каждого эффекта (для полоски остатка)
+    // Максимальная длительность каждого эффекта (для кольца остатка)
     private static final Map<String, Integer> MAXDUR = new HashMap<>();
 
     // Прямоугольники панелей прошлого кадра (в единицах HUD)
@@ -90,7 +104,7 @@ public final class HudRenderer {
             dragging = -1;
             return;
         }
-        double k = hud.scale.value;
+        double k = hud.scale.value * BASE;
         curK = k;
         Ui.setUserScale(k);
         try {
@@ -121,7 +135,7 @@ public final class HudRenderer {
         }
 
         if (hud.is(Hud.ISLAND)) island(g, mc, hud, vw);
-        if (hud.is(Hud.EFFECTS)) effects(g, mc, hud, vh);
+        if (hud.is(Hud.EFFECTS)) effects(g, mc, hud, vw, vh);
         if (hud.is(Hud.KEYS)) keys(g, mc, hud, vh);
         if (hud.is(Hud.TARGET)) target(g, mc, hud, vw, vh);
         if (hud.is(Hud.BINDS)) binds(g, hud, vw, vh);
@@ -135,8 +149,8 @@ public final class HudRenderer {
             String hint = dragging >= 0
                 ? "Click to drop the panel"
                 : "HUD edit: click a panel to pick it up, click again to drop";
-            Ui.centered(g, hint, vw / 2, vh - 120, Ui.TEXT);
-            Ui.centered(g, "chat hooks: render " + dbgRender + "  click " + dbgClick, vw / 2, vh - 108, Ui.DIM);
+            Ui.centered(g, hint, vw / 2, vh - 150, WHITE);
+            Ui.centered(g, "chat hooks: render " + dbgRender + "  click " + dbgClick, vw / 2, vh - 138, GREY);
         }
     }
 
@@ -144,7 +158,7 @@ public final class HudRenderer {
 
     public static boolean isDragging() { return dragging >= 0; }
 
-    /** Берёт панель под курсором. Координаты мыши - в единицах интерфейса (без размера HUD). */
+    /** Берёт панель под курсором. Координаты мыши - в единицах интерфейса (без масштаба HUD). */
     public static boolean beginDrag(double mx, double my) {
         Hud hud = ModuleManager.HUD;
         double ux = mx / curK, uy = my / curK;
@@ -187,82 +201,69 @@ public final class HudRenderer {
         RH[idx] = h;
         SHOWN[idx] = true;
         if (editing) {
-            Ui.rrect(g, x - 2, y - 2, w + 4, h + 4, 10, idx == dragging ? 0x558B7CFF : 0x22FFFFFF);
+            Ui.rrect(g, x - 2, y - 2, w + 4, h + 4, 8, idx == dragging ? 0x558B7CFF : 0x30FFFFFF);
         }
     }
 
-    // ---------------- Элементы оформления ----------------
+    // ---------------- Оформление ----------------
 
-    private static void glass(GuiGraphicsExtractor g, int x, int y, int w, int h, int r) {
-        glass(g, x, y, w, h, r, 1.0);
+    private static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, int r) {
+        card(g, x, y, w, h, r, 1.0);
     }
 
-    private static void glass(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, double f) {
-        Ui.rrect(g, x, y, w, h, r, Ui.alpha(Ui.GLASS_EDGE, f));
-        Ui.rrect(g, x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), Ui.alpha(Ui.GLASS, f));
-    }
-
-    /** Заголовок карточки: акцентная метка, название и счётчик справа. */
-    private static void head(GuiGraphicsExtractor g, String title, String count, int x, int y, int w) {
-        Ui.rrect(g, x + 8, y + 8, 3, 11, 1, Ui.ACCENT);
-        Ui.text(g, title, x + 16, y + 9, Ui.TEXT);
-        if (count != null) {
-            int cw = Ui.width(count) + 12;
-            Ui.rrect(g, x + w - 8 - cw, y + 7, cw, 14, 7, 0x337C6CF0);
-            Ui.centered(g, count, x + w - 8 - cw / 2, y + 9, Ui.TEXT);
-        }
+    private static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, double f) {
+        Ui.rrect(g, x, y, w, h, r, Ui.alpha(EDGE, f));
+        Ui.rrect(g, x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), Ui.alpha(CARD, f));
     }
 
     private static String cut(String s, int max) {
         return s.length() <= max ? s : s.substring(0, max - 1) + ".";
     }
 
-    private static void thinBar(GuiGraphicsExtractor g, int x, int y, int w, int h, double ratio, int color) {
+    private static void thin(GuiGraphicsExtractor g, int x, int y, int w, int h, double ratio, int color) {
         ratio = Math.max(0.0, Math.min(1.0, ratio));
-        Ui.rrect(g, x, y, w, h, h / 2, 0x26FFFFFF);
+        Ui.rrect(g, x, y, w, h, h / 2, 0x33FFFFFF);
         int fw = (int) (w * ratio);
         if (fw > 0) Ui.rrect(g, x, y, Math.max(fw, h), h, h / 2, color);
     }
 
+    private static int segment(GuiGraphicsExtractor g, String[] icon, int iconColor, String text, int cx, int y, int h, int textColor) {
+        Ui.icon(g, icon, cx, y + (h - icon.length) / 2, 1.0, iconColor);
+        Ui.text(g, text, cx + 13, y + (h - 9) / 2, textColor);
+        return cx + 13 + Ui.width(text);
+    }
+
     // ---------------- Панели ----------------
 
-    /** Остров сверху: логотип, ник, пинг и FPS. Под ним уведомления о включении функций. */
+    /** Остров: клиент, ник, пинг, FPS (с иконками). Под ним уведомления о включении функций. */
     private static void island(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int vw) {
-        String name = mc.player.getName().getString();
+        String user = mc.player.getName().getString();
         int ping = 0;
         var conn = mc.getConnection();
         if (conn != null) {
             PlayerInfo info = conn.getPlayerInfo(mc.player.getUUID());
             if (info != null) ping = info.getLatency();
         }
-        String pingS = ping + " ms", fpsS = fps + " fps";
-        int gap = 16;
-        int tw = 30 + Ui.width(name) + gap + Ui.width(pingS) + gap + Ui.width(fpsS) + 12;
-        int bh = 22;
+        String brand = "MyClient", pingS = ping + " ms", fpsS = fps + " fps";
+
+        int pad = 12, gap = 16, bh = 20;
+        int tw = pad * 2 + 4 * 13 + Ui.width(brand) + Ui.width(user) + Ui.width(pingS) + Ui.width(fpsS) + 3 * gap;
         int x = (vw - tw) / 2 + hud.offX[Hud.ISLAND];
-        int y = 6 + hud.offY[Hud.ISLAND];
+        int y = 26 + hud.offY[Hud.ISLAND];
 
-        glass(g, x, y, tw, bh, 11);
-        Ui.rrect(g, x + 5, y + 4, 14, 14, 5, Ui.ACCENT);
-        Ui.centered(g, "M", x + 12, y + 6, Ui.TEXT);
-
-        int cx = x + 26;
-        Ui.text(g, name, cx, y + 6, Ui.TEXT);
-        cx += Ui.width(name) + gap / 2;
-        Ui.rrect(g, cx - 1, y + 10, 2, 2, 1, 0x55FFFFFF);
-        cx += gap / 2;
-        int pc = ping < 60 ? Ui.GREEN : ping < 120 ? Ui.YELLOW : Ui.RED;
-        Ui.text(g, pingS, cx, y + 6, pc);
-        cx += Ui.width(pingS) + gap / 2;
-        Ui.rrect(g, cx - 1, y + 10, 2, 2, 1, 0x55FFFFFF);
-        cx += gap / 2;
-        Ui.text(g, fpsS, cx, y + 6, Ui.DIM);
+        card(g, x, y, tw, bh, 7);
+        int cx = x + pad;
+        cx = segment(g, Icons.FLOWER, PINK, brand, cx, y, bh, WHITE) + gap;
+        cx = segment(g, Icons.USER, GREY, user, cx, y, bh, WHITE) + gap;
+        cx = segment(g, Icons.PING, GREY, pingS, cx, y, bh, WHITE) + gap;
+        segment(g, Icons.MONITOR, GREY, fpsS, cx, y, bh, WHITE);
         reg(g, Hud.ISLAND, x, y, tw, bh);
 
         // Уведомления
         long now = System.currentTimeMillis();
-        int ty = y + bh + 4;
+        int ty = y + bh + 10;
         int mid = x + tw / 2;
+        int statusW = Ui.width("Disabled");
         for (Iterator<Toast> it = TOASTS.iterator(); it.hasNext(); ) {
             Toast t = it.next();
             long age = now - t.time();
@@ -271,34 +272,35 @@ public final class HudRenderer {
                 continue;
             }
             double f = age > TOAST_LIFE - TOAST_FADE ? (TOAST_LIFE - age) / (double) TOAST_FADE : 1.0;
-            String status = t.on() ? "Enabled" : "Disabled";
-            int bw = 20 + Ui.width(t.name()) + 12 + Ui.width(status) + 32;
+            int nameW = Ui.width(t.name());
+            int bw = 10 + 5 + 6 + nameW + 12 + statusW + 12 + 10 + 8;
             int bx = mid - bw / 2;
-            glass(g, bx, ty, bw, 20, 10, f);
-            int col = t.on() ? Ui.GREEN : Ui.RED;
-            Ui.rrect(g, bx + 8, ty + 7, 6, 6, 3, Ui.alpha(col, f));
-            Ui.text(g, t.name(), bx + 20, ty + 5, Ui.alpha(Ui.TEXT, f));
-            Ui.right(g, status, bx + bw - 28, ty + 5, Ui.alpha(Ui.DIM, f));
+            card(g, bx, ty, bw, 22, 7, f);
+            Ui.rrect(g, bx + 10, ty + 9, 5, 5, 2, Ui.alpha(DOT, f));
+            Ui.text(g, t.name(), bx + 21, ty + 6, Ui.alpha(WHITE, f));
+            Ui.text(g, t.on() ? "Enabled" : "Disabled", bx + 21 + nameW + 12, ty + 6, Ui.alpha(GREY, f));
             double left = 1.0 - age / (double) TOAST_LIFE;
-            Ui.ring(g, bx + bw - 14, ty + 10, 5, 1.5, Ui.alpha(0x33FFFFFF, f));
-            Ui.arc(g, bx + bw - 14, ty + 10, 5, 1.5, left, Ui.alpha(col, f));
-            ty += 24;
+            Ui.ring(g, bx + bw - 14, ty + 11, 4.5, 1.2, Ui.alpha(0x33FFFFFF, f));
+            Ui.arc(g, bx + bw - 14, ty + 11, 4.5, 1.2, left, Ui.alpha(0xCCFFFFFF, f));
+            ty += 34;
         }
     }
 
-    /** Potions: активные эффекты с полоской остатка времени. */
-    private static void effects(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int vh) {
+    /** Potions: заголовок со счётчиком, эффекты с кольцом остатка времени. */
+    private static void effects(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int vw, int vh) {
         Collection<MobEffectInstance> list = mc.player.getActiveEffects();
         if (list.isEmpty() && !editing) return;
         int rows = Math.max(1, list.size());
-        int bw = 164, bh = 30 + rows * 17 + 4;
-        int x = 6 + hud.offX[Hud.EFFECTS];
-        int y = vh / 2 - 60 + hud.offY[Hud.EFFECTS];
-        glass(g, x, y, bw, bh, 9);
-        head(g, "Potions", String.valueOf(list.size()), x, y, bw);
-        int ty = y + 29;
+        int bw = 136, bh = 22 + rows * 17 + 3;
+        int x = 24 + hud.offX[Hud.EFFECTS];
+        int y = (int) (vh * 0.36) + hud.offY[Hud.EFFECTS];
+        card(g, x, y, bw, bh, 7);
+        Ui.icon(g, Icons.FLASK, x + 9, y + 6, 1.0, GREY);
+        Ui.text(g, "Potions", x + 21, y + 5, WHITE);
+        Ui.right(g, String.valueOf(list.size()), x + bw - 10, y + 5, GREY);
+        int ty = y + 22;
         if (list.isEmpty()) {
-            Ui.text(g, "none", x + 10, ty, Ui.DIM);
+            Ui.text(g, "none", x + 10, ty + 2, GREY);
         }
         for (MobEffectInstance e : list) {
             String name = e.getEffect().value().getDisplayName().getString();
@@ -314,10 +316,11 @@ public final class HudRenderer {
                 time = String.format("%d:%02d", s / 60, s % 60);
             }
             int color = 0xFF000000 | e.getEffect().value().getColor();
-            Ui.rrect(g, x + 10, ty + 2, 6, 6, 3, color);
-            Ui.text(g, cut(name, 16), x + 21, ty, Ui.TEXT);
-            Ui.right(g, time, x + bw - 10, ty, Ui.DIM);
-            thinBar(g, x + 10, ty + 12, bw - 20, 2, frac, color);
+            Ui.rrect(g, x + 9, ty + 2, 11, 11, 3, Ui.alpha(color, 0.85));
+            Ui.text(g, cut(name, 15), x + 25, ty + 3, WHITE);
+            Ui.right(g, time, x + bw - 26, ty + 3, GREY);
+            Ui.ring(g, x + bw - 14, ty + 8, 4.5, 1.2, 0x33FFFFFF);
+            Ui.arc(g, x + bw - 14, ty + 8, 4.5, 1.2, frac, 0xCCFFFFFF);
             ty += 17;
         }
         reg(g, Hud.EFFECTS, x, y, bw, bh);
@@ -325,7 +328,7 @@ public final class HudRenderer {
 
     /** Клавиши WASD и кнопки мыши. */
     private static void keys(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int vh) {
-        int x = 6 + hud.offX[Hud.KEYS];
+        int x = 24 + hud.offX[Hud.KEYS];
         int y = vh - 46 - 64 + hud.offY[Hud.KEYS];
         key(g, x + 21, y, 19, "W", mc.options.keyUp.isDown());
         key(g, x, y + 21, 19, "A", mc.options.keyLeft.isDown());
@@ -337,12 +340,12 @@ public final class HudRenderer {
     }
 
     private static void key(GuiGraphicsExtractor g, int x, int y, int w, String label, boolean down) {
-        Ui.rrect(g, x, y, w, 19, 6, Ui.GLASS_EDGE);
-        Ui.rrect(g, x + 1, y + 1, w - 2, 17, 5, down ? Ui.ACCENT : Ui.GLASS);
-        Ui.centered(g, label, x + w / 2, y + 5, down ? Ui.TEXT : Ui.DIM);
+        Ui.rrect(g, x, y, w, 19, 6, EDGE);
+        Ui.rrect(g, x + 1, y + 1, w - 2, 17, 5, down ? 0xCCFFFFFF : CARD);
+        Ui.centered(g, label, x + w / 2, y + 5, down ? 0xFF101014 : GREY);
     }
 
-    /** Цель: игрок под прицелом или ближайший в 8 блоках. Аватар, имя, полоска и кольцо здоровья. */
+    /** Цель: аватар, ник, "+поглощение" и кольцо здоровья с числом. */
     private static void target(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int vw, int vh) {
         Player me = mc.player;
         Player t = null;
@@ -358,58 +361,55 @@ public final class HudRenderer {
         }
         if (t == null && !editing) return;
 
-        int bw = 178, bh = 54;
-        int x = vw / 2 + 16 + hud.offX[Hud.TARGET];
-        int y = vh / 2 + 16 + hud.offY[Hud.TARGET];
-        glass(g, x, y, bw, bh, 10);
+        int bw = 150, bh = 40;
+        int x = vw / 2 - 64 + hud.offX[Hud.TARGET];
+        int y = vh / 2 + 36 + hud.offY[Hud.TARGET];
+        card(g, x, y, bw, bh, 8);
         if (t == null) {
-            Ui.text(g, "Target", x + 14, y + 22, Ui.DIM);
+            Ui.text(g, "Target", x + 14, y + 15, GREY);
             reg(g, Hud.TARGET, x, y, bw, bh);
             return;
         }
 
         String name = t.getName().getString();
-        Ui.rrect(g, x + 9, y + 11, 32, 32, 9, 0x447C6CF0);
-        Ui.centered(g, name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(), x + 25, y + 22, Ui.TEXT);
+        int hue = (name.hashCode() & 0x7FFFFFFF) % 6;
+        int[] avatarColors = {0xFFE0824B, 0xFF5B9BD5, 0xFF6BBF59, 0xFFB06BD6, 0xFFD65B7A, 0xFFD6B04B};
+        Ui.rrect(g, x + 6, y + 6, 28, 28, 7, avatarColors[hue]);
+        Ui.centered(g, name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(), x + 20, y + 15, 0xFF101014);
 
-        Ui.text(g, cut(name, 13), x + 49, y + 10, Ui.TEXT);
-        Ui.text(g, String.format("%.1f m", me.distanceTo(t)), x + 49, y + 24, Ui.DIM);
+        Ui.text(g, cut(name, 12), x + 42, y + 7, WHITE);
+        Ui.text(g, "+" + Math.round(t.getAbsorptionAmount()), x + 42, y + 21, GREY);
 
         double ratio = Math.max(0.0, Math.min(1.0, t.getHealth() / Math.max(1f, t.getMaxHealth())));
-        int color = ratio > 0.6 ? Ui.GREEN : ratio > 0.3 ? Ui.YELLOW : Ui.RED;
-        thinBar(g, x + 49, y + 40, bw - 49 - 46, 4, ratio, color);
-
-        double rx = x + bw - 26, ry = y + 27;
-        Ui.ring(g, rx, ry, 14, 3, 0x26FFFFFF);
-        Ui.arc(g, rx, ry, 14, 3, ratio, color);
-        long shown = Math.round(t.getHealth() + t.getAbsorptionAmount());
-        Ui.centered(g, String.valueOf(shown), (int) rx, (int) ry - 5, Ui.TEXT);
+        double rx = x + bw - 22, ry = y + bh / 2.0;
+        Ui.ring(g, rx, ry, 12, 1.5, 0x33FFFFFF);
+        Ui.arc(g, rx, ry, 12, 1.5, ratio, 0xDDFFFFFF);
+        Ui.centered(g, String.valueOf(Math.round(t.getHealth())), (int) rx, (int) ry - 5, WHITE);
         reg(g, Hud.TARGET, x, y, bw, bh);
     }
 
-    /** Keybinds: клавиши, назначенные на функции. */
+    /** Keybinds: функции с назначенными клавишами. */
     private static void binds(GuiGraphicsExtractor g, Hud hud, int vw, int vh) {
         List<Module> bound = new ArrayList<>();
         for (Module m : ModuleManager.ALL) {
             if (m.key >= 0) bound.add(m);
         }
-        int bw = 160, bh = 30 + Math.max(1, bound.size()) * 16 + 4;
-        int x = vw - bw - 6 + hud.offX[Hud.BINDS];
-        int y = vh / 2 - 40 + hud.offY[Hud.BINDS];
-        glass(g, x, y, bw, bh, 9);
-        head(g, "Keybinds", String.valueOf(bound.size()), x, y, bw);
-        int ty = y + 29;
+        int bw = 98, bh = 22 + Math.max(1, bound.size()) * 15 + 3;
+        int x = (int) (vw * 0.675) + hud.offX[Hud.BINDS];
+        int y = (int) (vh * 0.32) + hud.offY[Hud.BINDS];
+        card(g, x, y, bw, bh, 7);
+        Ui.icon(g, Icons.KEYBOARD, x + 9, y + 7, 1.0, GREY);
+        Ui.text(g, "Keybinds", x + 22, y + 5, WHITE);
+        Ui.right(g, String.valueOf(bound.size()), x + bw - 9, y + 5, GREY);
+        int ty = y + 22;
         if (bound.isEmpty()) {
-            Ui.text(g, "none", x + 10, ty, Ui.DIM);
+            Ui.text(g, "none", x + 10, ty, GREY);
         }
         for (Module m : bound) {
-            String k = KeyNames.of(m.key);
-            int kw = Ui.width(k) + 12;
-            Ui.rrect(g, x + 10, ty + 2, 5, 5, 2, m.isEnabled() ? Ui.GREEN : 0x55FFFFFF);
-            Ui.text(g, m.name, x + 21, ty, Ui.TEXT);
-            Ui.rrect(g, x + bw - 10 - kw, ty - 2, kw, 15, 6, 0x33FFFFFF);
-            Ui.centered(g, k, x + bw - 10 - kw / 2, ty, Ui.TEXT);
-            ty += 16;
+            Ui.icon(g, Icons.CROSS, x + 10, ty + 2, 1.0, m.isEnabled() ? DOT : GREY);
+            Ui.text(g, m.name, x + 21, ty, WHITE);
+            Ui.right(g, KeyNames.of(m.key), x + bw - 9, ty, GREY);
+            ty += 15;
         }
         reg(g, Hud.BINDS, x, y, bw, bh);
     }
@@ -417,49 +417,53 @@ public final class HudRenderer {
     /** Мир: координаты, направление, игроков вокруг. */
     private static void world(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int vh) {
         Player p = mc.player;
-        int bw = 176, bh = 40;
-        int x = 6 + hud.offX[Hud.WORLD];
-        int y = vh - bh - 6 + hud.offY[Hud.WORLD];
-        glass(g, x, y, bw, bh, 9);
-        Ui.rrect(g, x + 8, y + 9, 3, 22, 1, Ui.ACCENT);
-        Ui.text(g, String.format("%.0f   %.0f   %.0f", p.getX(), p.getY(), p.getZ()), x + 17, y + 7, Ui.TEXT);
+        int bw = 140, bh = 32;
+        int x = 24 + hud.offX[Hud.WORLD];
+        int y = vh - bh - 10 + hud.offY[Hud.WORLD];
+        card(g, x, y, bw, bh, 7);
+        Ui.text(g, String.format("XYZ  %.0f  %.0f  %.0f", p.getX(), p.getY(), p.getZ()), x + 10, y + 5, WHITE);
         Ui.text(g, p.getDirection().getName() + "  |  " + mc.level.players().size() + " players",
-            x + 17, y + 22, Ui.DIM);
+            x + 10, y + 18, GREY);
         reg(g, Hud.WORLD, x, y, bw, bh);
     }
 
-    /** Игрок: тонкие индикаторы здоровья и голода над хотбаром. */
+    /** Здоровье и голод: иконка, тонкая линия, число (как над хотбаром в образце). */
     private static void vitals(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int vw, int vh) {
         Player p = mc.player;
-        int bw = 214, bh = 34;
-        int x = (vw - bw) / 2 + hud.offX[Hud.PLAYER];
-        int y = vh - 78 + hud.offY[Hud.PLAYER];
-        glass(g, x, y, bw, bh, 9);
+        String hp = String.valueOf(Math.round(p.getHealth()));
+        String food = String.valueOf(p.getFoodData().getFoodLevel());
+        int bar = 92, wHp = Ui.width(hp), wFood = Ui.width(food);
 
-        int gw = (bw - 28) / 2;
-        float hp = p.getHealth();
-        group(g, x + 10, y + 6, gw, "HP", String.format("%.0f", hp), hp / Math.max(1f, p.getMaxHealth()), Ui.RED);
-        int food = p.getFoodData().getFoodLevel();
-        group(g, x + 18 + gw, y + 6, gw, "Food", String.valueOf(food), food / 20.0, 0xFFFB923C);
-        reg(g, Hud.PLAYER, x, y, bw, bh);
-    }
+        int total = 9 + 6 + bar + 6 + wHp + 26 + wFood + 6 + bar + 6 + 9;
+        int rowH = 12;
+        int x = (vw - total) / 2 + hud.offX[Hud.PLAYER];
+        int y = vh - 84 + hud.offY[Hud.PLAYER];
 
-    private static void group(GuiGraphicsExtractor g, int x, int y, int w, String label, String value, double ratio, int color) {
-        Ui.text(g, label, x, y, Ui.DIM);
-        Ui.right(g, value, x + w, y, Ui.TEXT);
-        thinBar(g, x, y + 16, w, 4, ratio, color);
+        int cx = x;
+        Ui.icon(g, Icons.HEART, cx, y + 2, 1.0, HP_RED);
+        cx += 9 + 6;
+        thin(g, cx, y + 5, bar, 2, p.getHealth() / Math.max(1f, p.getMaxHealth()), HP_RED);
+        cx += bar + 6;
+        Ui.text(g, hp, cx, y + 1, WHITE);
+        cx += wHp + 26;
+        Ui.text(g, food, cx, y + 1, WHITE);
+        cx += wFood + 6;
+        thin(g, cx, y + 5, bar, 2, p.getFoodData().getFoodLevel() / 20.0, FOOD_ORANGE);
+        cx += bar + 6;
+        Ui.icon(g, Icons.FOOD, cx, y + 2, 1.0, FOOD_ORANGE);
+        reg(g, Hud.PLAYER, x - 6, y - 4, total + 12, rowH + 8);
     }
 
     /** Броня: прочность каждой части. */
     private static void armor(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int vw, int vh) {
         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         String[] names = {"Helmet", "Chest", "Legs", "Boots"};
-        int bw = 160, bh = 30 + 4 * 18 + 2;
-        int x = vw - bw - 6 + hud.offX[Hud.ARMOR];
-        int y = vh - bh - 34 + hud.offY[Hud.ARMOR];
-        glass(g, x, y, bw, bh, 9);
-        head(g, "Armor", null, x, y, bw);
-        int ty = y + 29;
+        int bw = 120, bh = 22 + 4 * 16 + 3;
+        int x = vw - bw - 24 + hud.offX[Hud.ARMOR];
+        int y = vh - bh - 40 + hud.offY[Hud.ARMOR];
+        card(g, x, y, bw, bh, 7);
+        Ui.text(g, "Armor", x + 10, y + 5, WHITE);
+        int ty = y + 22;
         for (int i = 0; i < 4; i++) {
             ItemStack s = mc.player.getItemBySlot(slots[i]);
             String value;
@@ -467,27 +471,27 @@ public final class HudRenderer {
             double frac;
             if (s.isEmpty()) {
                 value = "-";
-                color = Ui.DIM;
+                color = GREY;
                 frac = 0;
             } else if (s.isDamageableItem() && s.getMaxDamage() > 0) {
                 int pct = 100 - s.getDamageValue() * 100 / s.getMaxDamage();
                 value = pct + "%";
-                color = pct > 60 ? Ui.GREEN : pct > 30 ? Ui.YELLOW : Ui.RED;
+                color = pct > 60 ? 0xFF4ADE80 : pct > 30 ? 0xFFFACC15 : 0xFFF87171;
                 frac = pct / 100.0;
             } else {
                 value = "ok";
-                color = Ui.TEXT;
+                color = WHITE;
                 frac = 1.0;
             }
-            Ui.text(g, names[i], x + 10, ty, Ui.TEXT);
+            Ui.text(g, names[i], x + 10, ty, WHITE);
             Ui.right(g, value, x + bw - 10, ty, color);
-            thinBar(g, x + 10, ty + 12, bw - 20, 2, frac, color);
-            ty += 18;
+            thin(g, x + 10, ty + 11, bw - 20, 2, frac, color);
+            ty += 16;
         }
         reg(g, Hud.ARMOR, x, y, bw, bh);
     }
 
-    /** Количество тотемов бессмертия в инвентаре и второй руке. */
+    /** Тотемы бессмертия в инвентаре и второй руке. */
     private static void totems(GuiGraphicsExtractor g, Minecraft mc, Hud hud, int vw, int vh) {
         Inventory inv = mc.player.getInventory();
         int n = 0;
@@ -498,16 +502,12 @@ public final class HudRenderer {
         ItemStack off = mc.player.getOffhandItem();
         if (off.is(Items.TOTEM_OF_UNDYING)) n += off.getCount();
 
-        int bw = 160, bh = 24;
-        int x = vw - bw - 6 + hud.offX[Hud.TOTEMS];
-        int y = vh - bh - 6 + hud.offY[Hud.TOTEMS];
-        glass(g, x, y, bw, bh, 9);
-        Ui.rrect(g, x + 8, y + 7, 3, 10, 1, n > 0 ? Ui.GREEN : Ui.RED);
-        Ui.text(g, "Totems", x + 16, y + 7, Ui.TEXT);
-        String c = String.valueOf(n);
-        int cw = Ui.width(c) + 12;
-        Ui.rrect(g, x + bw - 8 - cw, y + 5, cw, 14, 7, n > 0 ? 0x334ADE80 : 0x33F87171);
-        Ui.centered(g, c, x + bw - 8 - cw / 2, y + 7, Ui.TEXT);
+        int bw = 120, bh = 20;
+        int x = vw - bw - 24 + hud.offX[Hud.TOTEMS];
+        int y = vh - bh - 10 + hud.offY[Hud.TOTEMS];
+        card(g, x, y, bw, bh, 7);
+        Ui.text(g, "Totems", x + 10, y + 5, WHITE);
+        Ui.right(g, String.valueOf(n), x + bw - 10, y + 5, n > 0 ? 0xFF4ADE80 : 0xFFF87171);
         reg(g, Hud.TOTEMS, x, y, bw, bh);
     }
 
@@ -523,17 +523,18 @@ public final class HudRenderer {
         if (names.isEmpty() && !editing) return;
 
         int rows = Math.max(1, names.size());
-        int bw = 160, bh = 30 + rows * 14 + 4;
-        int x = vw - bw - 6 + hud.offX[Hud.PERSONAL];
+        int bw = 120, bh = 22 + rows * 14 + 3;
+        int x = vw - bw - 24 + hud.offX[Hud.PERSONAL];
         int y = 40 + hud.offY[Hud.PERSONAL];
-        glass(g, x, y, bw, bh, 9);
-        head(g, "Staff", String.valueOf(names.size()), x, y, bw);
-        int ty = y + 29;
+        card(g, x, y, bw, bh, 7);
+        Ui.text(g, "Staff", x + 10, y + 5, WHITE);
+        Ui.right(g, String.valueOf(names.size()), x + bw - 10, y + 5, GREY);
+        int ty = y + 22;
         if (names.isEmpty()) {
-            Ui.text(g, "none", x + 10, ty, Ui.DIM);
+            Ui.text(g, "none", x + 10, ty, GREY);
         }
         for (String n : names) {
-            Ui.text(g, cut(n, 20), x + 10, ty, Ui.TEXT);
+            Ui.text(g, cut(n, 18), x + 10, ty, WHITE);
             ty += 14;
         }
         reg(g, Hud.PERSONAL, x, y, bw, bh);
