@@ -19,13 +19,20 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * Пять разделов-dropdown (Combat, Movement, Visual, Player, Client).
+ * Меню в стиле HUD: пять раскрывающихся разделов (Combat, Movement, Visual,
+ * Player, Client) в виде полупрозрачных карточек с мелким текстом.
  * Клик по заголовку раздела раскрывает или сворачивает его.
  * В разделе: ЛКМ по функции - вкл/выкл, СКМ - бинд, ПКМ - настройки.
+ * Всё считается в единицах меню (экран / K), мышь пересчитывается.
  */
 public class ClickGuiScreen extends Screen {
+    /** Масштаб меню относительно обычного интерфейса. */
+    private static final double K = 0.8;
+
     private static final Category[] CATS = Category.values();
-    private static final int GAP = 8, HEAD_H = 26, ROW_H = 22, ITEM_H = 20;
+    private static final String[][] CAT_ICONS = {Icons.SWORD, Icons.MOVE, Icons.EYE, Icons.USER, Icons.GEAR};
+
+    private static final int GAP = 8, HEAD_H = 24, ROW_H = 20, ITEM_H = 18;
 
     // Окно настроек KillAura
     private static final int PW = 224, PH = 142, PAD = 14;
@@ -41,31 +48,34 @@ public class ClickGuiScreen extends Screen {
     private int dragging;
     private Module cur;
     private NumSetting dragNum;
+    private boolean dragHud;
 
     private int[] chipX, chipY, chipW;
     private int hudH;
     private int editY;
     private int sizeY;
-    private boolean dragHud;
 
     public ClickGuiScreen() { super(Component.literal("MyClient")); }
 
     @Override
     public boolean isPauseScreen() { return false; }
 
-    // ---------------- Раскладка ----------------
+    // ---------------- Раскладка (единицы меню) ----------------
+
+    private int vw() { return (int) (this.width / K); }
+    private int vh() { return (int) (this.height / K); }
 
     private int colW() {
-        int w = (this.width - 24 - (CATS.length - 1) * GAP) / CATS.length;
-        return Math.max(88, Math.min(134, w));
+        int w = (vw() - 24 - (CATS.length - 1) * GAP) / CATS.length;
+        return Math.max(92, Math.min(138, w));
     }
-    private int left() { return (this.width - (CATS.length * colW() + (CATS.length - 1) * GAP)) / 2; }
-    private int top() { return 36; }
+    private int left() { return (vw() - (CATS.length * colW() + (CATS.length - 1) * GAP)) / 2; }
+    private int top() { return 40; }
     private int catX(int c) { return left() + c * (colW() + GAP); }
     private int rowY(int j) { return top() + HEAD_H + 4 + j * ROW_H; }
 
-    private int pLeft() { return (this.width - PW) / 2; }
-    private int pTop() { return (this.height - PH) / 2; }
+    private int pLeft() { return (vw() - PW) / 2; }
+    private int pTop() { return (vh() - PH) / 2; }
     private int sx() { return pLeft() + PAD; }
     private int sw() { return PW - 2 * PAD; }
 
@@ -74,16 +84,16 @@ public class ClickGuiScreen extends Screen {
     private int fovSliderY() { return pTop() + 100; }
     private int showY() { return pTop() + 118; }
 
-    private int hLeft() { return (this.width - HW) / 2; }
-    private int hTop() { ensureChips(); return (this.height - hudH) / 2; }
+    private int hLeft() { return (vw() - HW) / 2; }
+    private int hTop() { ensureChips(); return (vh() - hudH) / 2; }
 
     private int gH() {
         int h = 38;
         for (Setting s : cur.settings) h += s instanceof NumSetting ? 36 : 24;
         return h + 4;
     }
-    private int gL() { return (this.width - GW) / 2; }
-    private int gT() { return (this.height - gH()) / 2; }
+    private int gL() { return (vw() - GW) / 2; }
+    private int gT() { return (vh() - gH()) / 2; }
 
     private void ensureChips() {
         if (chipX != null) return;
@@ -114,11 +124,21 @@ public class ClickGuiScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
         super.extractRenderState(g, mx, my, delta);
+        Ui.setUserScale(K);
+        try {
+            draw(g, (int) (mx / K), (int) (my / K));
+        } finally {
+            Ui.setUserScale(1.0);
+        }
+    }
 
+    private void draw(GuiGraphicsExtractor g, int mx, int my) {
         int cw = colW();
         int totalW = CATS.length * cw + (CATS.length - 1) * GAP;
-        Ui.text(g, "MyClient", left(), 14, Ui.ACCENT);
-        Ui.right(g, "Click a section to open   LMB toggle   MMB bind   RMB settings",
+
+        Ui.icon(g, Icons.FLOWER, left(), 16, 1.0, 0xFFFF7EB6);
+        Ui.text(g, "MyClient", left() + 14, 14, Ui.TEXT);
+        Ui.right(g, "Click a section to open    LMB toggle    MMB bind    RMB settings",
             left() + totalW, 14, Ui.DIM);
 
         boolean covered = binding != null || settings != 0;
@@ -128,38 +148,40 @@ public class ClickGuiScreen extends Screen {
             int x = catX(c), y = top();
             int bodyH = open ? mods.size() * ROW_H + 6 : 0;
 
-            Ui.panel(g, x, y, cw, HEAD_H + bodyH, 9, Ui.BG, Ui.BORDER);
+            Ui.panel(g, x, y, cw, HEAD_H + bodyH, 8, 0xB00B0C10, Ui.BORDER);
 
             boolean headHover = !covered && in(mx, my, x, y, cw, HEAD_H);
             if (headHover) Ui.rrect(g, x + 3, y + 3, cw - 6, HEAD_H - 6, 6, Ui.ROW);
-            Ui.text(g, CATS[c].label, x + 12, y + 8, Ui.TEXT);
+            Ui.icon(g, CAT_ICONS[c], x + 10, y + (HEAD_H - CAT_ICONS[c].length) / 2, 1.0, Ui.DIM);
+            Ui.text(g, CATS[c].label, x + 24, y + 7, Ui.TEXT);
 
             int on = 0;
             for (Module m : mods) if (m.isEnabled()) on++;
-            Ui.right(g, on + "/" + mods.size(), x + cw - 26, y + 8, on > 0 ? Ui.ACCENT : Ui.DIM);
-            Ui.arrow(g, x + cw - 14, y + HEAD_H / 2, open, Ui.ACCENT);
+            Ui.right(g, on + "/" + mods.size(), x + cw - 24, y + 7, on > 0 ? Ui.ACCENT : Ui.DIM);
+            Ui.arrow(g, x + cw - 12, y + HEAD_H / 2, open, Ui.DIM);
 
             if (!open) continue;
+            Ui.rrect(g, x + 8, y + HEAD_H, cw - 16, 1, 0, 0x1FFFFFFF);
             for (int j = 0; j < mods.size(); j++) {
                 Module m = mods.get(j);
                 int rx = x + 4, ry = rowY(j), rw = cw - 8;
                 boolean hover = !covered && in(mx, my, rx, ry, rw, ITEM_H);
-                int bg = m.isEnabled()
-                    ? (hover ? Ui.ACCENT_HOVER : Ui.ACCENT)
-                    : (hover ? Ui.ROW_HOVER : Ui.ROW);
-                Ui.rrect(g, rx, ry, rw, ITEM_H, 6, bg);
-                Ui.text(g, m.name, rx + 8, ry + 5, Ui.TEXT);
+                if (m.isEnabled()) {
+                    Ui.rrect(g, rx, ry, rw, ITEM_H, 6, hover ? 0x40FF5D6C : 0x2EFF5D6C);
+                } else if (hover) {
+                    Ui.rrect(g, rx, ry, rw, ITEM_H, 6, Ui.ROW_HOVER);
+                }
+                Ui.rrect(g, rx + 8, ry + 7, 4, 4, 2, m.isEnabled() ? Ui.ACCENT : 0x55FFFFFF);
+                Ui.text(g, m.name, rx + 18, ry + 4, m.isEnabled() ? Ui.TEXT : 0xFFC9C9D2);
 
                 int nameW = Ui.width(m.name);
-                if (hasSettings(m) && nameW + 34 <= rw) {
-                    Ui.text(g, "...", rx + 12 + nameW, ry + 4, m.isEnabled() ? 0xAAFFFFFF : Ui.DIM);
+                if (hasSettings(m) && nameW + 40 <= rw) {
+                    Ui.text(g, "...", rx + 22 + nameW, ry + 3, Ui.DIM);
                 }
                 if (m.key >= 0) {
                     String k = KeyNames.of(m.key);
-                    int kw = Ui.width(k) + 10;
-                    if (nameW + kw + 30 <= rw) {
-                        Ui.rrect(g, rx + rw - kw - 4, ry + 3, kw, ITEM_H - 6, 5, 0x66000000);
-                        Ui.centered(g, k, rx + rw - 4 - kw / 2, ry + 5, Ui.TEXT);
+                    if (nameW + Ui.width(k) + 44 <= rw) {
+                        Ui.right(g, k, rx + rw - 8, ry + 4, Ui.DIM);
                     }
                 }
             }
@@ -170,11 +192,11 @@ public class ClickGuiScreen extends Screen {
         else if (settings == 3 && cur != null) drawGeneric(g);
 
         if (binding != null) {
-            int cx = this.width / 2, cy = this.height / 2;
+            int cx = vw() / 2, cy = vh() / 2;
             Ui.window(g, cx - 120, cy - 42, 240, 84, "Bind: " + binding.name);
             Ui.centered(g, "Press a key", cx, cy - 14, Ui.ACCENT);
             Ui.centered(g, "Current: " + KeyNames.of(binding.key), cx, cy + 2, Ui.TEXT);
-            Ui.centered(g, "Backspace - clear   Esc - cancel", cx, cy + 22, Ui.DIM);
+            Ui.centered(g, "Backspace - clear    Esc - cancel", cx, cy + 22, Ui.DIM);
         }
     }
 
@@ -207,12 +229,12 @@ public class ClickGuiScreen extends Screen {
 
         for (int i = 0; i < Hud.LABELS.length; i++) {
             int bx = px + chipX[i], by = py + chipY[i], bw = chipW[i];
-            Ui.rrect(g, bx, by, bw, 18, 9, hud.is(i) ? Ui.ACCENT : Ui.ROW);
+            Ui.rrect(g, bx, by, bw, 18, 9, hud.is(i) ? 0x55FF5D6C : Ui.ROW);
             Ui.centered(g, Hud.LABELS[i], bx + bw / 2, by + 4, hud.is(i) ? Ui.TEXT : Ui.DIM);
         }
-        Ui.button(g, px + PAD, py + editY, HW - 2 * PAD, 18, "Edit positions (move panels)", false);
+        Ui.button(g, px + PAD, py + editY, HW - 2 * PAD, 18, "Edit positions and size", false);
 
-        NumSetting sz = ModuleManager.HUD.scale;
+        NumSetting sz = hud.scale;
         Ui.text(g, "Size", px + PAD, py + sizeY, Ui.TEXT);
         Ui.right(g, String.format("%.2fx", sz.value), px + HW - PAD, py + sizeY, Ui.DIM);
         Ui.slider(g, px + PAD, py + sizeY + 16, HW - 2 * PAD, (sz.value - sz.min) / (sz.max - sz.min), true);
@@ -330,9 +352,15 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mx = event.x(), my = event.y();
-        int btn = event.button();
+        Ui.setUserScale(K);
+        try {
+            return click(event.x() / K, event.y() / K, event.button(), event, doubleClick);
+        } finally {
+            Ui.setUserScale(1.0);
+        }
+    }
 
+    private boolean click(double mx, double my, int btn, MouseButtonEvent event, boolean doubleClick) {
         if (binding != null) {
             if (btn == InputConstants.MOUSE_BUTTON_MIDDLE) binding = null;
             return true;
@@ -395,16 +423,17 @@ public class ClickGuiScreen extends Screen {
     // Без @Override: если сигнатура в 26.3 другая, сборка не сломается,
     // просто слайдер будет задаваться кликом, а не перетаскиванием.
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        double mx = event.x() / K;
         if (dragHud) {
-            updateHudScale(event.x());
+            updateHudScale(mx);
             return true;
         }
         if (dragging != 0) {
-            updateSlider(event.x());
+            updateSlider(mx);
             return true;
         }
         if (dragNum != null) {
-            updateNum(event.x());
+            updateNum(mx);
             return true;
         }
         return false;

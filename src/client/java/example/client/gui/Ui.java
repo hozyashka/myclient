@@ -18,13 +18,13 @@ public final class Ui {
     private Ui() {}
 
     // ---- Палитра ----
-    public static final int ACCENT = 0xFF7C6CF0;
-    public static final int ACCENT_HOVER = 0xFF9488F5;
-    public static final int BG = 0xFF121218;
-    public static final int ROW = 0xFF1C1C26;
-    public static final int ROW_HOVER = 0xFF282836;
-    public static final int BORDER = 0xFF2E2E40;
-    public static final int TRACK = 0xFF2A2A3A;
+    public static final int ACCENT = 0xFFFF5D6C;
+    public static final int ACCENT_HOVER = 0xFFFF7A87;
+    public static final int BG = 0xE60B0C10;
+    public static final int ROW = 0x14FFFFFF;
+    public static final int ROW_HOVER = 0x24FFFFFF;
+    public static final int BORDER = 0x26FFFFFF;
+    public static final int TRACK = 0x33FFFFFF;
     public static final int HUD_BG = 0xB8101018;
     public static final int GLASS = 0xB00C0D12;
     public static final int GLASS_EDGE = 0x2EFFFFFF;
@@ -250,23 +250,23 @@ public final class Ui {
     }
 
     public static void button(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, boolean active) {
-        rrect(g, x, y, w, h, 5, active ? ACCENT : ROW);
+        rrect(g, x, y, w, h, 5, active ? 0x55FF5D6C : ROW);
         centered(g, label, x + w / 2, y + (h - 9) / 2, TEXT);
     }
 
     /** Переключатель 22x12. */
     public static void toggle(GuiGraphicsExtractor g, int x, int y, boolean on) {
-        rrect(g, x, y, 22, 12, 6, on ? ACCENT : 0xFF3A3A4A);
+        rrect(g, x, y, 22, 12, 6, on ? ACCENT : 0x40FFFFFF);
         rrect(g, on ? x + 11 : x + 1, y + 1, 10, 10, 5, 0xFFFFFFFF);
     }
 
-    /** Слайдер: дорожка, заполнение и круглый ползунок. Высота 10. */
+    /** Слайдер: тонкая дорожка, заполнение и круглый ползунок. Высота 10. */
     public static void slider(GuiGraphicsExtractor g, int x, int y, int w, double f, boolean active) {
         f = Math.max(0.0, Math.min(1.0, f));
         int kx = x + (int) (w * f);
-        rrect(g, x, y + 3, w, 4, 2, TRACK);
-        if (kx > x) rrect(g, x, y + 3, kx - x, 4, 2, active ? ACCENT : 0xFF4A4A5C);
-        rrect(g, kx - 5, y, 10, 10, 5, active ? 0xFFFFFFFF : 0xFF8A8A9C);
+        rrect(g, x, y + 4, w, 2, 1, TRACK);
+        if (kx > x) rrect(g, x, y + 4, kx - x, 2, 1, active ? ACCENT : 0x66FFFFFF);
+        rrect(g, kx - 4, y + 1, 8, 8, 4, active ? 0xFFFFFFFF : 0xFF8A8A9C);
     }
 
     /** Маленькая стрелка-треугольник: вниз (раскрыто) или вправо (свёрнуто). */

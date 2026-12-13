@@ -201,7 +201,7 @@ public final class HudRenderer {
         RH[idx] = h;
         SHOWN[idx] = true;
         if (editing) {
-            Ui.rrect(g, x - 2, y - 2, w + 4, h + 4, 8, idx == dragging ? 0x558B7CFF : 0x30FFFFFF);
+            Ui.rrect(g, x - 2, y - 2, w + 4, h + 4, 8, idx == dragging ? 0x55FF5D6C : 0x30FFFFFF);
         }
     }
 
