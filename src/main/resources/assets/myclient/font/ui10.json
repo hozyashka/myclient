@@ -1,11 +1,1 @@
-{
-  "providers": [
-    {
-      "type": "ttf",
-      "file": "myclient:ui.ttf",
-      "shift": [0.0, 0.0],
-      "size": 110.0,
-      "oversample": 1.0
-    }
-  ]
-}
+{"providers":[{"type":"ttf","file":"myclient:ui.ttf","shift":[0.0,0.0],"size":10.0,"oversample":1.0}]}
